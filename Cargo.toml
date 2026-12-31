@@ -1,7 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "probes"]
 default-members = ["crates/rig-cyper"]
+# The source snapshot comparison has its own [patch] and needs external checkouts.
+exclude = ["probes/upstream"]
 
 [workspace.package]
 edition = "2024"
@@ -10,6 +12,8 @@ license = "MIT"
 repository = "https://github.com/alpaca-herd/huacaya"
 
 [workspace.dependencies]
+# Workspace tools opt into the matching Rig interface explicitly.
+rig-cyper = { path = "crates/rig-cyper", default-features = false }
 compio = { version = "=0.19.2", features = ["polling", "time"] }
 cyper = { version = "=0.9.0", default-features = false, features = ["stream", "http2"] }
 futures = "0.3"

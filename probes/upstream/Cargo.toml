@@ -1,0 +1,32 @@
+[package]
+name = "cyper-checkout-probes"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/alpaca-herd/huacaya"
+publish = false
+
+[lib]
+path = "../src/lib.rs"
+
+[features]
+sync = ["cyper/sync"]
+
+[dependencies]
+compio = { path = "../../../参考文件/compio/compio", features = ["time", "polling"] }
+cyper = { path = "../../../参考文件/cyper/cyper", features = ["stream", "http2"] }
+futures-util = "0.3"
+futures-channel = "0.3"
+rig-http = "=0.47.2"
+rig-http-048 = { package = "rig-http", path = "../../../参考文件/rig/crates/rig-http" }
+static_assertions = "1"
+
+[patch.crates-io]
+compio = { path = "../../../参考文件/compio/compio" }
+
+[profile.dev]
+debug = 0
+
+# Isolate checkout-only paths and patches from the distributable workspace.
+[workspace]
+resolver = "3"
