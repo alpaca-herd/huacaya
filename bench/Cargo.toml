@@ -1,0 +1,31 @@
+[package]
+name = "rig-cyper-bench"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["compio"]
+compio = ["dep:compio", "dep:rig-cyper"]
+reqwest = ["dep:tokio", "dep:rig-reqwest"]
+
+[dependencies]
+compio = { workspace = true, optional = true }
+rig-cyper = { workspace = true, features = ["rig-047"], optional = true }
+rig-reqwest = { version = "=0.47.2", optional = true, default-features = false, features = ["native-tls"] }
+tokio = { workspace = true, features = ["time", "net"], optional = true }
+rig.workspace = true
+futures.workspace = true
+serde_json.workspace = true
+rustix = { version = "1", features = ["time"] }
+
+[[bin]]
+name = "compio"
+required-features = ["compio"]
+
+[[bin]]
+name = "reqwest"
+required-features = ["reqwest"]

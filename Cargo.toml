@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "probes"]
+members = ["crates/*", "bench", "probes"]
 default-members = ["crates/rig-cyper"]
 # The source snapshot comparison has its own [patch] and needs external checkouts.
 exclude = ["probes/upstream"]
