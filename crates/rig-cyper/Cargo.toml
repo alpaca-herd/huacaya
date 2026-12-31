@@ -50,3 +50,11 @@ required-features = ["rig-047"]
 [[example]]
 name = "chat"
 required-features = ["rig-047"]
+
+[[example]]
+name = "loopback_model"
+required-features = ["rig-047"]
+
+[[test]]
+name = "recorded"
+required-features = ["rig-047"]
