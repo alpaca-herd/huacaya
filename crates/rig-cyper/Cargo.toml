@@ -1,0 +1,52 @@
+[package]
+name = "rig-cyper"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Compio-native Cyper HTTP transport for Rig"
+readme = "README.md"
+keywords = ["rig", "compio", "cyper", "http", "llm"]
+categories = ["asynchronous", "web-programming::http-client"]
+
+[features]
+default = ["rig-047"]
+rig-047 = ["dep:rig-http", "dep:encoding_rs", "dep:mime"]
+rig-048 = ["dep:rig-http-048"]
+
+[dependencies]
+async-channel = "2.5"
+bytes = "1"
+compio.workspace = true
+cyper = { workspace = true, features = ["rustls"] }
+encoding_rs = { version = "0.8", optional = true }
+futures-channel.workspace = true
+futures-util.workspace = true
+http = "1"
+mime = { version = "0.3", optional = true }
+rig-http = { workspace = true, optional = true }
+rig-http-048 = { workspace = true, optional = true }
+rustls = "0.23"
+rustls-platform-verifier = "0.7"
+thiserror = "2"
+
+[dev-dependencies]
+compio = { workspace = true, features = ["macros"] }
+cyper-core = "=0.9.0"
+futures.workspace = true
+h2 = "0.4"
+hyper-util = { version = "0.1", features = ["tokio"] }
+rig.workspace = true
+serde_json.workspace = true
+# Only the offline example probes for an unexpected runtime context.
+tokio.workspace = true
+
+[[example]]
+name = "local_agent"
+test = true
+required-features = ["rig-047"]
+
+[[example]]
+name = "chat"
+required-features = ["rig-047"]
