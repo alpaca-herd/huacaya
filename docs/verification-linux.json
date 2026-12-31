@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-31",
+  "os": "Linux",
+  "kernel": "6.18.68-1-MANJARO",
+  "architecture": "x86_64",
+  "repository": "alpaca-herd/huacaya",
+  "lockfile_sha256": "840489cdb0889539b98e8a91108f06a169afe84566db40388bbce8068153360f",
+  "versions": {
+    "compio": "0.19.2",
+    "cyper": "0.9.0",
+    "hyper": "1.13.1",
+    "hyper-util": "0.1.23",
+    "rig-cyper": "0.1.0",
+    "rustls": "0.23.49",
+    "tokio": "1.55.1",
+    "rig": [
+      "0.47.2",
+      "0.48.0-rc.5"
+    ]
+  },
+  "tests": {
+    "workspace_all_features_including_ignored_poll_rust_1_97_1": {
+      "passed": 37,
+      "failed": 0,
+      "ignored": 0
+    },
+    "rig_cyper_all_features_including_ignored_poll_rust_1_100_0": {
+      "passed": 33,
+      "failed": 0,
+      "ignored": 0
+    },
+    "standalone_workspace_default_poll_rust_1_97_1": {
+      "passed": 31,
+      "failed": 0,
+      "ignored": 2
+    },
+    "standalone_workspace_all_features_poll_rust_1_97_1": {
+      "passed": 34,
+      "failed": 0,
+      "ignored": 3
+    },
+    "extracted_crate_all_features_iouring_rust_1_100_0": {
+      "passed": 31,
+      "failed": 0,
+      "ignored": 2
+    },
+    "rig_cyper_release_iouring_rust_1_100_0": {
+      "passed": 31,
+      "failed": 0,
+      "ignored": 2
+    }
+  },
+  "mixed_requests": [
+    {
+      "driver": "Poll",
+      "feature": "rig-047",
+      "io_timeout": false,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "Poll",
+      "feature": "rig-047",
+      "io_timeout": true,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "Poll",
+      "feature": "rig-048",
+      "io_timeout": false,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "Poll",
+      "feature": "rig-048",
+      "io_timeout": true,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "IoUring",
+      "feature": "rig-047",
+      "io_timeout": false,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "IoUring",
+      "feature": "rig-047",
+      "io_timeout": true,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "IoUring",
+      "feature": "rig-048",
+      "io_timeout": false,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    },
+    {
+      "driver": "IoUring",
+      "feature": "rig-048",
+      "io_timeout": true,
+      "requests": 5120,
+      "cancelled": 1280,
+      "truncated": 1280,
+      "http_503": 1280,
+      "completed": 1280,
+      "sockets_before": 0,
+      "sockets_after": 0
+    }
+  ],
+  "idle_pool": [
+    {
+      "driver": "IoUring",
+      "closed_before_checkout": false,
+      "first_socket_ms": 94003
+    },
+    {
+      "driver": "Poll",
+      "closed_before_checkout": false,
+      "first_socket_ms": 94010
+    }
+  ],
+  "https_release": [
+    {
+      "driver": "IoUring",
+      "reused_connection_requests": 2400,
+      "early_done_scenario_requests": 1200,
+      "early_done_disconnections": 400,
+      "gpt2_requests": 24
+    },
+    {
+      "driver": "Poll",
+      "reused_connection_requests": 2400,
+      "early_done_scenario_requests": 1200,
+      "early_done_disconnections": 400,
+      "gpt2_requests": 24
+    }
+  ],
+  "gpt2": {
+    "snapshot": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "expected_token_ids": [
+      262,
+      3139,
+      286,
+      262,
+      4141,
+      2066,
+      11,
+      290
+    ]
+  }
+}

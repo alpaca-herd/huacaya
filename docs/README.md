@@ -1,0 +1,87 @@
+# Transport design and verification
+
+[Huacaya](../README.md) · [中文详细报告](verification.md) · [Machine-readable results](verification-linux.json) · [Benchmarks](../bench/README.md)
+
+## What crosses a thread boundary?
+
+Rig’s native HTTP client must be shareable and return movable futures. Cyper 0.9.0 normally holds a thread-local client. With `cyper/sync`, a raw send future can pass the type check and still panic in the connector's thread guard if first polled on another thread.
+
+The [transport](../crates/rig-cyper/src/transport.rs) keeps the client and send futures on the Compio runtime that created them. A bounded queue accepts owned HTTP requests. Each response has its own reply channel. Closing the runtime drains queued reply senders so callers wake up even when client handles still exist.
+
+| Path | What moves | What stays with the owner |
+| --- | --- | --- |
+| Submission | Request bytes, headers and reply channel | Cyper client, connector, resolver and sending future |
+| Default response | Response head, byte stream and a token that holds the request slot | Network connection and pool |
+| Timed response | Response head and a handle to request one more chunk | Response stream and I/O timer |
+
+A body keeps a slot until end of stream, failure or drop. Dropping an outstanding request signals cancellation. A queued request cancelled before service can be skipped without sending it. The adapter cannot recall work a provider has already accepted.
+
+The [0.47 implementation](../crates/rig-cyper/src/v047.rs) turns non-2xx statuses into detailed errors. The [0.48 release candidate implementation](../crates/rig-cyper/src/v048.rs) returns all statuses so Rig can apply its policy. Both disable automatic redirects.
+
+## Local validation
+
+The December 31, 2026 measurements used Manjaro Linux x86_64, kernel 6.18.68-1-MANJARO, Rust 1.100.0 and a separate Rust 1.97.1 toolchain. The two Rig versions used Cyper 0.9.0, Compio 0.19.2 and hyper-util 0.1.23.
+
+| Check | Observed result |
+| --- | --- |
+| All workspace features, including ignored tests | 37 passed on `Poll` with the reference checkouts available. A separate checkout without the references passed 34 regular tests and skipped 3 opt-in cases. |
+| [Mixed requests](../crates/rig-cyper/tests/concurrency.rs) | 40,960 across `Poll` and `IoUring`, evenly split among success, cancellation, truncation and HTTP 503. All eight batches returned to their initial process socket count. |
+| [HTTPS](../scripts/https.py) | A trusted loopback certificate streamed successfully. Untrusted and mismatched certificates were rejected. |
+| [Connection reuse](../scripts/local_model.py) | 4,800 requests grouped into triples that reused a connection. In separate HTTP/1.1 tests, the server observed 800 disconnections after early SSE completion, and 800 follow-up agent requests succeeded. |
+| [Recorded responses](../crates/rig-cyper/tests/recorded.rs) | Six Rig recordings for OpenAI, Anthropic and Gemini, replayed using two body framings on two Rig versions. |
+| [Offline inference](../crates/rig-cyper/examples/loopback_model.rs) | 48 GPT-2 requests over HTTP/1.1 and HTTP/2. Each matched an eight-token reference. Tool calls were checked separately using scripted replies. |
+
+The HTTPS checks distinguish complete responses from early SSE completion. Rig can stop at `[DONE]` before an HTTP/1.1 chunk terminator arrives. Discarding that unfinished connection and opening a new one is expected. Timed and untimed clients are both tested.
+
+The [loopback demo](../crates/rig-cyper/examples/local_agent.rs) checks for Compio and the absence of a current Tokio runtime during requests, stream events and tool callbacks. Hyper’s dependency graph includes Tokio. Other application dependencies may start their own runtimes. No live provider was called in this validation.
+
+## Idle connections
+
+The [pinned Cyper 0.9.0 builder](https://github.com/compio-rs/cyper/blob/v0.9.0/cyper/src/client.rs#L527-L532) sets the HTTP timer but omits the pool timer. The [94-second observation](../crates/rig-cyper/tests/http/idle.rs) saw the old HTTP/1.1 socket close when the next request checked out a connection. Idle expiry and cancellation of an active request are separate cases.
+
+On December 31, 2026, [Cyper PR #87](https://github.com/compio-rs/cyper/pull/87) added the pool timer and overrides for idle timeout and maximum idle connections per host. [Commit `a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f) came after the [0.10.0-beta.2 tag](https://github.com/compio-rs/cyper/tree/v0.10.0-beta.2). Neither that tag nor Huacaya's current pin contains the change.
+
+In a separate checkout with this commit and Compio 0.20.0-beta.2, all six [upstream pool tests](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/tests/pool.rs) passed on both drivers. A follow-up test kept the client alive after two requests spaced 300 ms apart. With no third request, the HTTP/1.1 connection closed about 179.7 seconds after the second response. A periodic scan can miss a recently reused socket on its first pass. Observing 94 seconds alone cannot establish that eviction is missing. A separate cleartext HTTP/2 test with a 250 ms idle timeout observed closure after 450–453 ms. These results cover the pool change only.
+
+## Reproduction
+
+Start with the [contributor checks](../CONTRIBUTING.md). The following optional checks use sibling source repositories or a local model. Run commands from the Huacaya root.
+
+### Upstream checkouts
+
+For a new checkout, prepare the following three directories under the sibling directory `参考文件`. If you already have work in those directories, use a separate parent directory for this exercise. The pins reproduce the [contract probes](../probes/README.md), including the earlier Cyper snapshot. They are independent of the later pool experiment.
+
+```bash
+mkdir -p ../参考文件
+git clone --no-checkout https://github.com/0xPlaygrounds/rig.git ../参考文件/rig
+git clone --no-checkout https://github.com/compio-rs/cyper.git ../参考文件/cyper
+git clone --no-checkout https://github.com/compio-rs/compio.git ../参考文件/compio
+git -C ../参考文件/rig switch --detach 55796a73bcc9c8de271827ce753844ae6910dfb5
+git -C ../参考文件/cyper switch --detach 3d0b2cecfeeb6ea167407c2e75b3cfcb3b7d7d1a
+git -C ../参考文件/compio switch --detach 65622b6044715f2e1093ffeeea5353e539e880c2
+```
+
+```bash
+cargo test --locked --workspace --all-features -- --include-ignored
+cargo test --locked --manifest-path probes/upstream/Cargo.toml
+cargo test --locked --manifest-path probes/upstream/Cargo.toml --features sync
+```
+
+The first command includes the 94-second observation and the two recorded-response tests. To inspect the default Cyper type failures separately, see [the probes guide](../probes/README.md).
+
+### Local HTTPS and inference
+
+The optional HTTPS fixture needs Hypercorn and h2. The inference test also needs PyTorch, Transformers and an existing GPT-2 safetensors snapshot. The [test server](../scripts/local_model.py) loads local files only. The environment setup below downloads Python packages and uses the CPU build of PyTorch.
+
+```bash
+uv venv --python 3.12 target/gpt2-venv
+uv pip install --python target/gpt2-venv/bin/python --torch-backend cpu \
+    'torch==2.8.0+cpu' 'transformers==4.57.3' 'hypercorn==0.17.3' 'h2==4.3.0'
+
+export RIG_CYPER_PYTHON="$PWD/target/gpt2-venv/bin/python"
+export RIG_CYPER_REUSE_ROUNDS=100
+export RIG_CYPER_MODEL_DIR="$HOME/.cache/huggingface/hub/models--gpt2/snapshots/607a30d783dfa663caf39e06633721c8d4cfcd7e"
+/bin/bash scripts/verify.sh --full
+```
+
+Adjust the snapshot path to your local directory or omit `RIG_CYPER_MODEL_DIR` for synthetic HTTPS tests only. See the [detailed notes](verification.md) for the controlled TLS comparisons, timeout behavior and benchmark limitations.
