@@ -1936,13 +1936,17 @@ dependencies = [
 name = "rig-compio-tools"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "compio",
  "futures",
+ "futures-channel",
+ "futures-util",
  "rig-core 0.47.2",
  "rig-core 0.48.0-rc.5",
  "serde",
  "serde_json",
  "static_assertions",
+ "thiserror",
 ]
 
 [[package]]

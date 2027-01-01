@@ -36,10 +36,15 @@ fn dropping_rc_before_the_await_is_a_send_control() {
 }
 
 macro_rules! check_interface {
-    ($api:ident) => {
+    ($api:ident, $rig:ident) => {
         mod $api {
             use super::*;
-            use rig_compio_tools::$api::{LocalTool, ToolContext, ToolExecutionError};
+            use $rig::tool::Tool;
+            use rig_compio_tools::$api::{LocalTool, ToolContext, ToolExecutionError, ToolProxy};
+            use rig_compio_tools::BuildError;
+            use static_assertions::assert_impl_all;
+
+            assert_impl_all!(ToolProxy<Counter>: Tool, Send, Sync, Clone);
 
             impl LocalTool for Counter {
                 const NAME: &'static str = "increment";
@@ -71,12 +76,23 @@ macro_rules! check_interface {
                 future.must_be_local();
                 assert_eq!(future.await.unwrap(), 1);
                 assert_eq!(*state.borrow(), 1);
+
+                let proxy = ToolProxy::new(local).unwrap();
+                must_send(proxy.call(&mut ctx, ()));
+                assert_eq!(proxy.clone().call(&mut ctx, ()).await.unwrap(), 2);
+                assert_eq!(*state.borrow(), 2);
+            }
+
+            #[test]
+            fn installation_needs_a_running_owner() {
+                let tool = Counter(Rc::default());
+                assert!(matches!(ToolProxy::new(tool), Err(BuildError::NoRuntime)));
             }
         }
     };
 }
 
 #[cfg(feature = "rig-047")]
-check_interface!(v047);
+check_interface!(v047, rig_core_047);
 #[cfg(feature = "rig-048")]
-check_interface!(v048);
+check_interface!(v048, rig_core_048);

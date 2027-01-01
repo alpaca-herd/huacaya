@@ -50,8 +50,43 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+use std::num::NonZeroUsize;
+
+mod dispatch;
+
 #[cfg(not(any(feature = "rig-047", feature = "rig-048")))]
 compile_error!("Select a Rig interface with the rig-047 or rig-048 feature.");
+
+/// Admission limits shared by all clones of one proxy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Maximum concurrent calls to this tool, all on the same thread.
+    /// Defaults to one so calls cannot interleave unless explicitly enabled.
+    pub max_in_flight: NonZeroUsize,
+    /// Number of additional queued calls. Further senders wait for space.
+    pub queue_capacity: NonZeroUsize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_in_flight: NonZeroUsize::MIN,
+            queue_capacity: NonZeroUsize::new(32).unwrap(),
+        }
+    }
+}
+
+/// Failure to install the local worker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum BuildError {
+    /// Build the proxy inside the Compio runtime that owns the tool.
+    #[error("a local tool requires a running Compio runtime")]
+    NoRuntime,
+    /// Rig requires a nonempty tool name.
+    #[error("a local tool requires a nonempty name")]
+    EmptyName,
+}
 
 /// Tool API for Rig 0.47.2.
 #[cfg(feature = "rig-047")]
