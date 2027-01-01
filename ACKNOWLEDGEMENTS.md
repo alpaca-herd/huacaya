@@ -7,8 +7,8 @@ Huacaya builds on work by the Rust async and AI communities. We especially thank
 | Project | What Huacaya uses |
 | --- | --- |
 | [Rig](https://github.com/0xPlaygrounds/rig) · [MIT](https://github.com/0xPlaygrounds/rig/blob/v0.47.2/LICENSE) | The Playgrounds team and Rig contributors provide the provider APIs, model protocols, agent loop, SSE decoders and `rig-http` contracts. Those contracts let an application provide its own transport. |
-| [Cyper](https://github.com/compio-rs/cyper) · [MIT](https://github.com/compio-rs/cyper/blob/v0.9.0/LICENSE) | Berrysoft and the Cyper contributors provide the HTTP client, connection pooling and response streams that power `rig-cyper`. |
-| [Compio](https://github.com/compio-rs/compio) · [MIT](https://github.com/compio-rs/compio/blob/v0.19.2/LICENSE) | Berrysoft and the Compio contributors provide the executor, network I/O and timers that keep requests on the application’s runtime. |
+| [Cyper](https://github.com/compio-rs/cyper) · [MIT](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/LICENSE) | Berrysoft and the Cyper contributors provide the HTTP client, connection pooling and response streams that power `rig-cyper`. |
+| [Compio](https://github.com/compio-rs/compio) · [MIT](https://github.com/compio-rs/compio/blob/v0.20.0-beta.2/LICENSE) | Berrysoft and the Compio contributors provide the executor, network I/O and timers that keep requests on the application’s runtime. |
 
 ## Transport and concurrency
 

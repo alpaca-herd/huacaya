@@ -7,8 +7,8 @@
 | 项目 | Huacaya 如何使用 |
 | --- | --- |
 | [Rig](https://github.com/0xPlaygrounds/rig) · [MIT](https://github.com/0xPlaygrounds/rig/blob/v0.47.2/LICENSE) | Playgrounds 团队与 Rig 贡献者提供了模型接口、提供方协议、Agent 循环和 SSE 解码器。`rig-http` 的接口设计让应用可以自行选择传输层。 |
-| [Cyper](https://github.com/compio-rs/cyper) · [MIT](https://github.com/compio-rs/cyper/blob/v0.9.0/LICENSE) | Berrysoft 和 Cyper 贡献者提供了 `rig-cyper` 所依赖的 HTTP 客户端、连接池和响应字节流。 |
-| [Compio](https://github.com/compio-rs/compio) · [MIT](https://github.com/compio-rs/compio/blob/v0.19.2/LICENSE) | Berrysoft 和 Compio 贡献者提供执行器、网络 I/O 与计时器，使模型请求能够复用应用的运行时。 |
+| [Cyper](https://github.com/compio-rs/cyper) · [MIT](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/LICENSE) | Berrysoft 和 Cyper 贡献者提供了 `rig-cyper` 所依赖的 HTTP 客户端、连接池和响应字节流。 |
+| [Compio](https://github.com/compio-rs/compio) · [MIT](https://github.com/compio-rs/compio/blob/v0.20.0-beta.2/LICENSE) | Berrysoft 和 Compio 贡献者提供执行器、网络 I/O 与计时器，使模型请求能够复用应用的运行时。 |
 
 ## 传输与并发
 

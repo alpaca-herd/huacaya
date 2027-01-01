@@ -21,7 +21,7 @@ cargo run --locked -p huacaya-read-link --no-default-features --features rig-048
 
 ```toml
 [dependencies]
-compio = { version = "=0.19.2", features = ["macros", "time", "polling", "fs"] }
+compio = { version = "=0.20.0-beta.2", features = ["macros", "time", "polling", "fs"] }
 rig = { version = "=0.47.2", default-features = false, features = ["agent"] }
 rig-compio-tools = { path = "../huacaya/crates/rig-compio-tools" }
 serde_json = "1"

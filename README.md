@@ -36,11 +36,11 @@ Implement [`LocalTool`](crates/rig-compio-tools/src/tool.rs), build `ToolProxy::
 
 ## Add it to a Rig application
 
-Use the Git dependency below for the workspace's default crate. Disable Rig's default features so the application chooses its HTTP client. Commit your application’s `Cargo.lock` to keep the resolved Git revision reproducible.
+Use the Git dependency below for the workspace's default crate. Disable Rig's default features so the application chooses its HTTP client. Use the same Compio version as the adapter so they share a runtime. Cargo resolves both Huacaya `main` and Cyper `master` in your application. Commit your own `Cargo.lock` to reproduce those revisions.
 
 ```toml
 [dependencies]
-compio = { version = "=0.19.2", features = ["macros", "time", "polling"] }
+compio = { version = "=0.20.0-beta.2", features = ["macros", "time", "polling"] }
 rig = { version = "=0.47.2", default-features = false, features = ["agent"] }
 rig-cyper = { git = "https://github.com/alpaca-herd/huacaya.git", branch = "main" }
 ```
@@ -77,7 +77,7 @@ Cyper's client and connector stay on their owning Compio thread. Rig receives a 
 
 - Drop a pending request or response stream to signal cancellation. A live body holds a slot until it ends or is dropped.
 - HTTPS uses Rustls with platform certificate verification. Redirects are disabled. Use the provider’s final URL.
-- The adapter uses Cyper 0.9.0 and Compio 0.19.2. Hyper still depends on Tokio types, but the adapter starts no Tokio runtime. The pinned Cyper version checks idle expiry on reuse. [Upstream pool changes](docs/README.md#idle-connections) are tracked separately.
+- Cyper’s [idle pool timer](docs/README.md#idle-connections) runs on Compio even between requests. Set `pool_idle_timeout` and `pool_max_idle_per_host` on the builder to tune reuse. Hyper depends on Tokio types. The adapter starts no Tokio runtime.
 
 ## Explore the workspace
 

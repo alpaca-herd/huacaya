@@ -18,6 +18,18 @@ cargo run --locked --example local_agent
 
 [本地工具库](crates/rig-compio-tools/README_zh.md)的排队和取消逻辑在 `src/dispatch.rs`。两版 Rig 接口共同引入 `src/tool.rs`。请分别启用两版功能运行[文章读取测试](examples/read-link/README_zh.md)。工作区的全部功能测试也会运行两个示例程序的测试。
 
+## 更新 Cyper
+
+[工作区清单](Cargo.toml)跟踪 Cyper 的 `master` 分支。`--locked` 使用已提交的 [Cargo.lock](Cargo.lock)。需要升级时，从根目录执行以下命令。
+
+```bash
+cargo update -p cyper
+git diff -- Cargo.lock
+/bin/bash scripts/verify.sh --full
+```
+
+确认 `cyper` 和 `cyper-core` 来自同一 Git 提交，整个工作区使用同一版 Compio。若同步更新可选的源码对照，请在相邻仓库检出对应提交，并检查 `probes/upstream/Cargo.lock`。同版本号的注册表包可能缺少上游连接池改动。Cargo 打包会移除 Git 来源，因此 `rig-cyper` 暂时通过 Git 或路径分发。`rig-compio-tools` 可独立打包。
+
 ## 根据改动选择检查项
 
 ```bash
@@ -37,7 +49,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked -p rig-cyper --all-features --no-d
 /bin/bash scripts/verify.sh --full
 ```
 
-常规[验证脚本](scripts/verify.sh)还会检查 TLS 证书拒绝、示例运行和依赖树。`--full` 增加优化构建、混合并发、94 秒空闲观察和打包后的独立测试。脚本不会发布软件包。
+常规[验证脚本](scripts/verify.sh)还会检查依赖来源、TLS 证书拒绝、示例运行和短超时回收。`--full` 增加优化构建、混合并发、默认空闲超时测试（最多等待 210 秒）和独立解包测试。在 Git 工作区内，脚本用 `tar` 导出受跟踪源码，保留根锁文件，并单独验证工具库的 `.crate` 包。脚本不会发布软件包。
 
 - [可选源码对照](docs/verification.md#复查源码与诊断)需要在仓库旁边检出三个固定提交。回放录制响应时读取 Rig 的 `v0.47.2` 标签。普通改动可以直接运行常规测试。
 - [本地 HTTPS 和推理测试](docs/verification.md#本地模型验证)通过环境变量启用，再执行 `--full`。提交内容请排除模型权重、凭据和真实对话。

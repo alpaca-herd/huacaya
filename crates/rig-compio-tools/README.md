@@ -21,7 +21,7 @@ For an application next to a local `huacaya/` checkout, start with the following
 
 ```toml
 [dependencies]
-compio = { version = "=0.19.2", features = ["macros", "time", "polling", "fs"] }
+compio = { version = "=0.20.0-beta.2", features = ["macros", "time", "polling", "fs"] }
 rig = { version = "=0.47.2", default-features = false, features = ["agent"] }
 rig-compio-tools = { path = "../huacaya/crates/rig-compio-tools" }
 serde_json = "1"

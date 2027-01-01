@@ -2,7 +2,7 @@
 
 [Huacaya](../README.md) · [中文验证记录](../docs/verification.md)
 
-The [probes](src/lib.rs) check how unmodified Cyper types fit Rig's native HTTP interfaces. Run the following commands from the Huacaya root.
+The [probes](src/lib.rs) check how unmodified Cyper types fit Rig's native HTTP interfaces. The standard probes share the workspace’s locked Cyper Git revision. Run the following commands from the Huacaya root.
 
 ```bash
 cargo test --locked -p cyper-contract-probes
@@ -31,6 +31,6 @@ cargo test --locked --manifest-path probes/upstream/Cargo.toml --features sync
 
 ## 中文说明
 
-在工作区根目录分别执行上面四条常规命令。默认配置用两个预期编译失败的例子验证请求 Future 的线程约束。启用 `sync` 后，原始请求虽然通过类型检查，换线程轮询仍会触发 `SendWrapper` 保护。测试会核对这个特定的 panic。两种配置都验证了响应字节流可跨运行时读取和丢弃。`rc` 额外验证 Rig 候选版与适配器的实际交互。
+常规探针使用工作区锁定的 Cyper Git 提交。在工作区根目录分别执行上面四条常规命令。默认配置用两个预期编译失败的例子验证请求 Future 的线程约束。启用 `sync` 后，原始请求虽然通过类型检查，换线程轮询仍会触发 `SendWrapper` 保护。测试会核对这个特定的 panic。两种配置都验证了响应字节流可跨运行时读取和丢弃。`rc` 额外验证 Rig 候选版与适配器的实际交互。
 
 全工作区开启全部功能时会统一启用 `sync`，因此需要单独运行默认配置。只有可选的源码对照需要[检出三个上游仓库](../docs/verification.md#复查源码与诊断)。

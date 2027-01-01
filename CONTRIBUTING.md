@@ -18,6 +18,18 @@ The default member is [rig-cyper](crates/rig-cyper/). Put transport changes in `
 
 For [local tools](crates/rig-compio-tools/), keep queueing and cancellation in `src/dispatch.rs`. Both Rig modules include `src/tool.rs`. Run the [article reader tests](examples/read-link/README.md) separately for each interface. The workspace-wide command also exercises both demo binaries.
 
+## Update Cyper
+
+The [workspace manifest](Cargo.toml) tracks Cyper's `master` branch. Builds with `--locked` use the revision recorded in [Cargo.lock](Cargo.lock). To move to a newer revision, run these commands at the repository root.
+
+```bash
+cargo update -p cyper
+git diff -- Cargo.lock
+/bin/bash scripts/verify.sh --full
+```
+
+Check that `cyper` and `cyper-core` resolve to the same Git commit and that the workspace uses one Compio version. When updating the optional source comparison, check out the corresponding revision in the sibling repository and review `probes/upstream/Cargo.lock`. The registry package with the same version can lack the pool changes. Cargo strips Git sources during packaging, so use Git or a path for `rig-cyper`. The tool crate can still be packaged independently.
+
 ## Choose checks for the change
 
 ```bash
@@ -37,7 +49,7 @@ The first two test commands exercise each Rig interface on its own. The workspac
 /bin/bash scripts/verify.sh --full
 ```
 
-The regular [verification script](scripts/verify.sh) adds TLS rejection tests, example execution and dependency checks. `--full` also builds optimized binaries, runs mixed concurrency and a 94-second idle observation, and tests a freshly extracted Cargo package. The script does not publish anything.
+The regular [verification script](scripts/verify.sh) checks dependency sources, TLS rejection, examples and short idle timeouts. `--full` adds optimized builds, mixed concurrency, the default idle timeout test (up to 210 seconds) and tests of extracted packages. In a Git checkout, it uses `tar` to export tracked sources with the workspace lockfile. It also tests the independent tool crate’s `.crate` archive. The script does not publish anything.
 
 - The optional [checkout comparison](docs/README.md#upstream-checkouts) needs three pinned sibling repositories. The Rig fixture replay uses the `v0.47.2` tag. Ordinary changes can be tested without them.
 - For [local HTTPS and model tests](docs/README.md#local-https-and-inference), set the documented environment variables before running `--full`. Do not include model weights, credentials or recorded conversations in a pull request.

@@ -36,11 +36,11 @@ cargo run --locked -p huacaya-read-link
 
 ## 在 Rig 应用中接入
 
-在宿主的 `Cargo.toml` 加入以下依赖。关闭 Rig 默认功能，由应用指定 HTTP 客户端。将宿主的 `Cargo.lock` 纳入版本控制，可以锁定实际使用的 Git 提交。
+在宿主的 `Cargo.toml` 加入以下依赖。关闭 Rig 默认功能，由应用指定 HTTP 客户端。宿主与适配器应使用同一版本的 Compio，以共享运行时。Cargo 会在宿主项目中解析 Huacaya `main` 和 Cyper `master`。请提交宿主的 `Cargo.lock` 以固定这两个 Git 提交。
 
 ```toml
 [dependencies]
-compio = { version = "=0.19.2", features = ["macros", "time", "polling"] }
+compio = { version = "=0.20.0-beta.2", features = ["macros", "time", "polling"] }
 rig = { version = "=0.47.2", default-features = false, features = ["agent"] }
 rig-cyper = { git = "https://github.com/alpaca-herd/huacaya.git", branch = "main" }
 ```
@@ -77,7 +77,7 @@ Cyper 客户端及连接器留在创建它们的 Compio 线程。Rig 持有可�
 
 - 丢弃等待中的请求或响应流会发出取消信号。持有尚未读完的正文仍会占用并发名额。
 - HTTPS 使用 Rustls 和平台证书校验。自动重定向已关闭，请直接配置服务的最终地址。
-- 当前依赖 Cyper 0.9.0 和 Compio 0.19.2。Hyper 间接依赖 Tokio，适配器无需额外启动 Tokio 运行时。锁定的 Cyper 版本在取用连接时检查空闲过期，[上游主动回收的验证结果](docs/verification.md#连接池及范围)单独记录。
+- Cyper 的[连接池计时器](docs/verification.md#连接池及范围)由 Compio 驱动，停止发出新请求后仍会回收过期连接。可通过 `pool_idle_timeout` 和 `pool_max_idle_per_host` 调整复用策略。Hyper 间接依赖 Tokio，适配器无需额外启动 Tokio 运行时。
 
 ## 工作区结构
 
