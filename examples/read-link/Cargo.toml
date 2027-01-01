@@ -1,0 +1,37 @@
+[package]
+name = "huacaya-read-link"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+default-run = "read-link"
+
+[[bin]]
+name = "read-link"
+path = "src/main.rs"
+required-features = ["rig-047"]
+
+[[bin]]
+name = "read-link-rc"
+path = "src/rc.rs"
+required-features = ["rig-048"]
+
+[features]
+default = ["rig-047"]
+rig-047 = ["dep:rig", "rig-cyper/rig-047", "rig-compio-tools/rig-047"]
+rig-048 = ["dep:rig-048", "rig-cyper/rig-048", "rig-compio-tools/rig-048"]
+
+[dependencies]
+compio = { workspace = true, features = ["macros", "net"] }
+futures.workspace = true
+rig = { workspace = true, optional = true }
+rig-048 = { package = "rig", version = "=0.48.0-rc.5", default-features = false, features = ["agent"], optional = true }
+rig-compio-tools.workspace = true
+rig-cyper.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+static_assertions = "1"
