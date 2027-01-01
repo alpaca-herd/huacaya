@@ -11,9 +11,11 @@ export CARGO_TARGET_DIR="$(realpath -m "${CARGO_TARGET_DIR:-$PWD/target}")"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
 
 cargo fmt --all --check
+# The same source is included once for each published Rig interface.
+rustfmt --edition 2024 --check crates/rig-compio-tools/src/tool.rs
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo clippy --locked -p rig-cyper --all-targets --no-default-features --features rig-048 -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --locked -p rig-cyper --no-deps --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked -p rig-cyper -p rig-compio-tools --no-deps --all-features
 
 # Exercise both individual feature sets and Cargo's additive feature unification.
 cargo test --locked
@@ -24,6 +26,15 @@ cargo build --locked --examples
 python3 scripts/https.py "$CARGO_TARGET_DIR/debug/examples/chat"
 
 for feature in rig-047 rig-048; do
+    # Run each interface independently, including the Rc-backed tool and
+    # the two real HTTP round trips that surround the article fetch.
+    cargo test --locked -p rig-compio-tools -p huacaya-read-link \
+        --no-default-features --features "$feature"
+    tool_tree="$(cargo tree --locked -p rig-compio-tools --no-default-features --features "$feature" -e normal --prefix none)"
+    if grep -E '^(rig-cyper|cyper|rig-agent|rig-reqwest|reqwest) v' <<< "$tool_tree"; then
+        echo "The local tool proxy unexpectedly depends on a transport or agent implementation" >&2
+        exit 1
+    fi
     tree="$(cargo tree --locked -p rig-cyper --no-default-features --features "$feature" -e normal --prefix none --format '{p} {f}')"
     if grep -E '^(reqwest|rig-reqwest|native-tls) v|^rig-http v.*tokio' <<< "$tree"; then
         echo "Unexpected bundled transport dependency" >&2
@@ -59,27 +70,29 @@ fi
 if "$full"; then
     cargo test --locked --workspace --all-features
     cargo test --locked -p rig-cyper --all-features --features cyper/sync
-    cargo test --locked --release --all-features
+    cargo test --locked --release --all-features -p rig-cyper -p rig-compio-tools -p huacaya-read-link
     for feature in rig-047 rig-048; do
         echo "Stress testing $feature"
         RIG_CYPER_STRESS_ROUNDS="${RIG_CYPER_STRESS_ROUNDS:-20}" \
             cargo test --locked -p rig-cyper --no-default-features --features "$feature" --test concurrency -- --nocapture
     done
     cargo test --locked --all-features --test http idle_pool_expiry -- --ignored --nocapture
-    cargo package --locked -p rig-cyper --allow-dirty
-    package_id="$(cargo pkgid --locked -p rig-cyper)"
-    version="${package_id##*[@#]}"
-    # Extract away from the source workspace to test the actual archive.
-    archive="$CARGO_TARGET_DIR/package/rig-cyper-$version.crate"
-    python3 - "$archive" "$version" <<'PYTHON'
+    for crate in rig-cyper rig-compio-tools; do
+        cargo package --locked -p "$crate" --allow-dirty
+        package_id="$(cargo pkgid --locked -p "$crate")"
+        version="${package_id##*[@#]}"
+        # Extract away from the source workspace to test the actual archive.
+        archive="$CARGO_TARGET_DIR/package/$crate-$version.crate"
+        python3 - "$archive" <<'PYTHON'
 import subprocess, sys, tarfile, tempfile
 from pathlib import Path
 with tempfile.TemporaryDirectory(prefix="huacaya-package-") as tmp:
     with tarfile.open(sys.argv[1], "r:gz") as package:
         package.extractall(tmp, filter="data")
-    manifest = Path(tmp) / f"rig-cyper-{sys.argv[2]}" / "Cargo.toml"
+    manifest = Path(tmp) / Path(sys.argv[1]).stem / "Cargo.toml"
     subprocess.run(["cargo", "test", "--locked", "--all-features", "--manifest-path", str(manifest)], check=True)
 PYTHON
+    done
     if [[ -n "${RIG_CYPER_MODEL_DIR:-}" || -n "${RIG_CYPER_REUSE_ROUNDS:-}" ]]; then
         # Optimized clients can finish SSE before the HTTP/1.1 end marker.
         # Check both fully consumed and deliberately unfinished messages.

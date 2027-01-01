@@ -1,12 +1,20 @@
 //! These assertions deliberately use the concrete future, before boxing or
 //! type erasure. The compiler must distinguish an Rc that dies before the
 //! suspension point from the same value carried across it.
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
 
-use static_assertions::assert_not_impl_any;
+use static_assertions::{assert_impl_all, assert_not_impl_any};
 
 struct Counter(Rc<RefCell<usize>>);
+assert_impl_all!(RefCell<usize>: Send);
+assert_not_impl_any!(RefCell<usize>: Sync);
 assert_not_impl_any!(Counter: Send, Sync);
+assert_impl_all!(Arc<Mutex<usize>>: Send, Sync);
+assert_not_impl_any!(Arc<Mutex<Counter>>: Send, Sync);
 
 fn must_send<T: Send>(_: T) {}
 
@@ -42,7 +50,6 @@ macro_rules! check_interface {
             use $rig::tool::Tool;
             use rig_compio_tools::$api::{LocalTool, ToolContext, ToolExecutionError, ToolProxy};
             use rig_compio_tools::BuildError;
-            use static_assertions::assert_impl_all;
 
             assert_impl_all!(ToolProxy<Counter>: Tool, Send, Sync, Clone);
 
