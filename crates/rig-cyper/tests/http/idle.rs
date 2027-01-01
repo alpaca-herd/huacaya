@@ -9,12 +9,19 @@ use rig_http::http_client::{Bytes, HttpClientExt, Request};
 #[cfg(not(feature = "rig-047"))]
 use rig_http_048::http_client::{Bytes, HttpClientExt, Request};
 use std::{
-    io::Read,
+    io::{ErrorKind, Read},
     time::{Duration, Instant},
 };
 
 const IDLE: Duration = Duration::from_millis(250);
 const WINDOW: Duration = Duration::from_secs(5);
+
+fn expect_eof(mut socket: impl Read) {
+    // read_exact retries Interrupted during long waits. A byte of another
+    // request, a timeout or a reset must still fail the test.
+    let err = socket.read_exact(&mut [0]).expect_err("unexpected reuse");
+    assert_eq!(err.kind(), ErrorKind::UnexpectedEof, "{err}");
+}
 
 async fn fetch(http: &CyperClient, url: &str) -> Bytes {
     let req = Request::get(url);
@@ -46,7 +53,7 @@ async fn check_expiry(http: CyperClient, idle: Duration, window: Duration) {
         let start = Instant::now();
         reply(&mut socket, "200 OK", "", b"reused");
         socket.set_read_timeout(Some(window)).unwrap();
-        assert_eq!(socket.read(&mut [0]).unwrap(), 0, "expected EOF");
+        expect_eof(&mut socket);
         closed.send(start.elapsed()).unwrap();
 
         let mut next = accept(&listener);
@@ -100,7 +107,7 @@ async fn zero_idle_limit_closes_each_connection_even_without_expiry() {
             let mut socket = accept(&listener);
             request(&mut socket);
             reply(&mut socket, "200 OK", "", body);
-            assert_eq!(socket.read(&mut [0]).unwrap(), 0, "unexpected reuse");
+            expect_eof(&mut socket);
         }
         closed.send(()).unwrap();
     });
