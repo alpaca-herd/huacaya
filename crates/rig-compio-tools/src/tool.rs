@@ -132,6 +132,9 @@ impl<T: LocalTool> Tool for ToolProxy<T> {
         context: &mut ToolContext,
         args: Self::Args,
     ) -> Result<Self::Output, Self::Error> {
+        // The caller may reuse this context. A cancelled or rejected dispatch
+        // never reaches accept_dispatch_result below.
+        context.clear_dispatch_result();
         let (dispatched, result) = dispatch::submit(&self.calls, (context.for_dispatch(), args))
             .await
             .ok_or_else(|| {
