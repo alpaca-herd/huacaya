@@ -15,8 +15,9 @@ repository = "https://github.com/alpaca-herd/huacaya"
 # Workspace tools opt into the matching Rig interface explicitly.
 rig-cyper = { path = "crates/rig-cyper", default-features = false }
 rig-compio-tools = { path = "crates/rig-compio-tools", default-features = false }
-compio = { version = "=0.19.2", features = ["polling", "time"] }
-cyper = { version = "=0.9.0", default-features = false, features = ["stream", "http2"] }
+compio = { version = "=0.20.0-beta.2", features = ["polling", "time"] }
+# The pool timer landed after the 0.10.0-beta.2 tag. Cargo.lock records the Git revision.
+cyper = { git = "https://github.com/compio-rs/cyper.git", branch = "master", default-features = false, features = ["stream", "http2"] }
 futures = "0.3"
 futures-channel = "0.3"
 futures-util = "0.3"

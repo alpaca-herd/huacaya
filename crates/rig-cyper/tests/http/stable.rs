@@ -510,8 +510,6 @@ fn stopped_runtime_returns_an_error_instead_of_hanging() {
 #[compio::test]
 async fn http2_cancels_one_stream_and_keeps_its_peer_alive() {
     use compio::net::TcpListener;
-    use cyper_core::HyperStream;
-    use hyper_util::rt::TokioIo;
     use std::future::poll_fn;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -519,8 +517,8 @@ async fn http2_cancels_one_stream_and_keeps_its_peer_alive() {
     let (done, received) = oneshot::channel();
     let peer = async {
         let (socket, _) = listener.accept().await.unwrap();
-        // Just an AsyncRead/AsyncWrite adapter. The socket stays on Compio.
-        let io = TokioIo::new(HyperStream::new_plain(socket));
+        // PollFd implements the I/O traits h2 expects while Compio drives the socket.
+        let io = socket.into_poll_fd().unwrap();
         let mut conn = h2::server::handshake(io).await.unwrap();
         let (first, mut send) = conn.accept().await.unwrap().unwrap();
         assert_eq!(first.uri().path(), "/old");
@@ -545,11 +543,13 @@ async fn http2_cancels_one_stream_and_keeps_its_peer_alive() {
         .await
         .unwrap();
     };
+    // Keep the pool alive until the peer observes the acknowledgement.
+    // Otherwise normal shutdown can race its last poll_closed check.
+    let http = CyperClient::builder()
+        .configure(|c| c.no_proxy().http2_prior_knowledge())
+        .build()
+        .unwrap();
     let consumer = async {
-        let http = CyperClient::builder()
-            .configure(|c| c.no_proxy().http2_prior_knowledge())
-            .build()
-            .unwrap();
         let response = http
             .send_streaming(get(&format!("{base}/old")))
             .await

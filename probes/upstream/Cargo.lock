@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "cyper"
-version = "0.10.0-beta.1"
+version = "0.10.0-beta.2"
 dependencies = [
  "async-stream",
  "base64",
@@ -450,7 +450,7 @@ dependencies = [
 
 [[package]]
 name = "cyper-core"
-version = "0.10.0-beta.1"
+version = "0.10.0-beta.2"
 dependencies = [
  "compio",
  "futures-util",

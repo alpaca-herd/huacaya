@@ -1,7 +1,6 @@
 #[path = "../../examples/support/tcp.rs"]
 mod tcp;
 
-#[cfg(feature = "rig-047")]
 mod idle;
 #[cfg(feature = "rig-048")]
 mod rc;
