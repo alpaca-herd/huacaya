@@ -53,8 +53,9 @@ async fn completion(socket: TcpStream, message: Value, reason: &str) {
     reply(socket, "application/json", &frame.to_string()).await;
 }
 
-pub async fn model(listener: &TcpListener, expected: &str) {
-    const POST: &str = "POST /v1/chat/completions HTTP/1.1";
+const POST: &str = "POST /v1/chat/completions HTTP/1.1";
+
+pub async fn request_article(listener: &TcpListener) {
     let (socket, body) = request(listener, POST).await;
     let prompt: Value = serde_json::from_slice(&body).unwrap();
     let tool = &prompt["tools"][0]["function"];
@@ -71,7 +72,10 @@ pub async fn model(listener: &TcpListener, expected: &str) {
         "tool_calls",
     )
     .await;
+}
 
+pub async fn model(listener: &TcpListener, expected: &str) {
+    request_article(listener).await;
     let (socket, body) = request(listener, POST).await;
     let follow_up: Value = serde_json::from_slice(&body).unwrap();
     let result = follow_up["messages"].as_array().unwrap().last().unwrap();

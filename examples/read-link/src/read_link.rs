@@ -105,11 +105,7 @@ impl LocalTool for ReadLink {
     }
 }
 
-async fn demo() {
-    let model = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let site = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let host = site.local_addr().unwrap();
-    let body = format!("文章正文 · {}", host.port());
+fn reader(host: std::net::SocketAddr) -> ReadLink {
     let state = Rc::new(RefCell::new(AppState {
         articles: vec![
             Article {
@@ -127,12 +123,17 @@ async fn demo() {
         .configure(|b| b.no_proxy())
         .build()
         .unwrap();
-    let reader = ReadLink {
-        state: state.clone(),
-        http: http.clone(),
-    };
-    #[cfg(test)]
-    tests::check_futures(&reader);
+    ReadLink { state, http }
+}
+
+async fn demo() {
+    let model = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let site = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = site.local_addr().unwrap();
+    let body = format!("文章正文 · {}", host.port());
+    let reader = reader(host);
+    let state = Rc::clone(&reader.state);
+    let http = reader.http.clone();
     let proxy = ToolProxy::new(reader).unwrap();
     let chat = OpenAIConfig::new("offline-demo")
         .with_base_url(format!("http://{}/v1", model.local_addr().unwrap()))
@@ -186,30 +187,4 @@ pub async fn run() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::api::tool::Tool;
-    use static_assertions::{assert_impl_all, assert_not_impl_any};
-
-    assert_not_impl_any!(ReadLink: Send, Sync);
-    assert_impl_all!(ToolProxy<ReadLink>: Tool, Send, Sync, Clone);
-
-    // There is exactly one applicable marker only for a !Send type.
-    trait LocalOnly<Marker> {
-        fn check_local(&self) {}
-    }
-    impl<T> LocalOnly<()> for T {}
-    impl<T: Send> LocalOnly<u8> for T {}
-
-    pub(super) fn check_futures(reader: &ReadLink) {
-        fn check_send(_: impl Future + Send) {}
-        check_send(fetch(&reader.http, "http://127.0.0.1/"));
-        let mut context = ToolContext::new();
-        reader.call(&mut context, ReadArgs { id: 0 }).check_local();
-    }
-
-    #[compio::test]
-    async fn agent_reads_article_while_host_can_edit_state() {
-        run().await;
-    }
-}
+mod tests;
