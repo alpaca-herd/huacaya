@@ -14,9 +14,22 @@ Run on Linux from the workspace root. Install the [build prerequisites](../CONTR
 
 Run the benchmark after any other compilation and inference tasks finish. Check the `runtime` field in the output. Compio can select `Poll` in an environment that restricts io_uring.
 
-## Results from December 31, 2026
+## Cyper Git baseline on January 1, 2027
 
-The [64 per-round records](results-huacaya.json) include 53,520 HTTP requests across warmup, measurement and cancellation checks. The machine ran Manjaro Linux 6.18.68-1-MANJARO on an Intel Core i7-1165G7, with Rust 1.100.0 and Python 3.14.10. Compio used `IoUring`.
+The [new run](results-cyper-master.json) used Cyper `a17af9e`, Compio `0.20.0-beta.2` on `IoUring` and Rig 0.47.2. The [verification record](../docs/cyper-master-linux.json) identifies the workspace revision and lockfile. Both release clients ran after other builds and inference finished. The eight rounds included 53,520 loopback HTTP requests. Each column gives the median of eight per-round statistics with concurrency 16, 32 warmups and 800 measured operations.
+
+| Stream client | First chunk P50 / P99 (µs) | Completion P50 / P99 (µs) | CPU time (ms) | RSS (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Compio + rig-cyper | 300 / 528.5 | 9,575.5 / 10,468 | 53.165 | 7,894 |
+| Tokio + rig-reqwest | 243 / 430.5 | 9,530 / 10,436.5 | 45.626 | 14,750 |
+| Compio + Cyper | 251.5 / 428.5 | 9,562 / 10,377.5 | 52.5745 | 7,566 |
+| Compio + rig-cyper, 5 s I/O | 336.5 / 571.5 | 9,569 / 10,481 | 64.8035 | 8,150 |
+
+The two-tool agent completed in 3,638 µs at P50 and 4,650 µs at P99 on Compio. The corresponding Tokio figures were 3,882 µs and 4,642 µs. Both clients cancelled 128 streams each. No cancelled socket remained open at the 250 ms check. These workloads measure complete client configurations on loopback. They cannot isolate the effect of the pool timer or predict provider latency.
+
+## Historical results from December 31, 2026
+
+The earlier baseline used Cyper 0.9.0 and Compio 0.19.2. The [64 per-round records](results-huacaya.json) include 53,520 HTTP requests across warmup, measurement and cancellation checks. The machine ran Manjaro Linux 6.18.68-1-MANJARO on an Intel Core i7-1165G7, with Rust 1.100.0 and Python 3.14.10. Compio used `IoUring`.
 
 Each timing row summarizes eight runs with concurrency 16, 32 warmups and 800 measured operations per run. Each column is the median of the eight per-run statistics, including the P99 columns.
 
