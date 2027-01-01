@@ -1,8 +1,23 @@
-# Huacaya · rig-cyper 线程约束与验证记录
+# Huacaya · 本地工具与 HTTP 传输验证
 
-[English summary](README.md) · [项目首页](../README_zh.md) · [结构化结果](verification-linux.json) · [本机性能对照](../bench/README_zh.md)
+[English summary](README.md) · [项目首页](../README_zh.md) · [工具数据](local-tools-linux.json) · [传输数据](verification-linux.json) · [本机性能对照](../bench/README_zh.md)
 
-2026-12-31，Manjaro Linux x86_64，内核 `6.18.68-1-MANJARO`。主工具链为 Rust 和 Cargo 1.100.0，另用独立工具链验证了清单声明的 Rust 1.97.1。
+## 线程本地工具
+
+2027 年 1 月 1 日，在 Rig 0.47.2 和 0.48.0-rc.5 上分别验证了[文章读取工具](../examples/read-link/README_zh.md)。`rig-compio-tools` 在原生 `Tool` 边界提供代理，工具本体和 Future 由 Compio 本地任务持有。保留 Rig 的模型、工具注册和 Agent 循环，无需修改任何上游 crate。
+
+| 检查 | 结果 |
+| --- | --- |
+| 工具和 Future 的独立约束 | [两个预期编译失败用例](../crates/rig-compio-tools/src/lib.rs)分别隔离工具本体不满足 `Send + Sync` 和仅 Future 不满足 `Send`。在临时副本中将真实 `ReadLink::call` 强制传给要求 `Send` 的函数，两版编译诊断都指出 `Rc<RefCell<AppState>>` 跨过了 `fetch(...).await`。 |
+| 同一份本地状态 | [工具](../examples/read-link/src/read_link.rs)在等待网络前复制 URL 并释放借用。GET 已到达但尚未收到响应时，宿主对同一份状态取得可变借用，把选中项改为 1。结果仍然写入 `cache[0]`，两轮模型请求之间的工具调用 ID 保持一致。 |
+| 跨线程与取消 | [端到端用例](../examples/read-link/src/read_link/tests.rs)在没有 Compio 上下文的另一线程构建并运行 Agent，工具仍在原线程执行。丢弃等待中的 Agent 调用后，服务端观察到连接终止，缓存无残留，下一次调用成功。 |
+| 调度与上下文 | [调度测试](../crates/rig-compio-tools/tests/worker.rs)覆盖排队、取消、乱序完成和运行时销毁。[上下文测试](../crates/rig-compio-tools/tests/context.rs)核对输入槽、结果元数据和结构化拒绝信息，防止取消后读到上次结果。 |
+
+当前工作区在 Linux `Poll` 上包含默认跳过用例共 63 项通过。Rust 1.97.1 上分别启用两版接口，每版 19 项通过。详细的重复测试口径、驱动和锁文件见[本地工具结果](local-tools-linux.json)。模型端使用受控回复，未评估云端模型的工具选择能力。
+
+## HTTP 传输基线
+
+下文是 [`73199da` 对应的基线](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f)。2026-12-31，Manjaro Linux x86_64，内核 `6.18.68-1-MANJARO`。主工具链为 Rust 和 Cargo 1.100.0，另用独立工具链验证了清单声明的 Rust 1.97.1。
 
 **结论**　可以保留 Rig 的模型、流式解码器和 Agent。原生平台上，Cyper 的发送过程需要留在创建它的线程。响应字节流可以直接交给 Rig。`rig-cyper` 实现传输接口，不改动上游 crate，也没有另写 Agent Driver。
 
@@ -155,7 +170,7 @@ export RIG_CYPER_MODEL_DIR="$HOME/.cache/huggingface/hub/models--gpt2/snapshots/
 
 HTTP/1.1 对照中两次请求相隔 300 ms。定期扫描与最后一次归还连接的时刻不同步，复用可能使连接在首轮扫描时尚未空闲满 90 秒。**仅观察 94 秒不足以判断是否启用了主动回收。** 这组复测只覆盖连接池行为，工作区仍固定使用 Cyper 0.9.0。
 
-验证覆盖本机真实推理、受控模拟服务和上游录制响应。未向公网模型发送内容，未覆盖 WebSocket、HTTP/3、所有代理或所有提供方。工具回调仍遵循 Rig 原生的线程要求。若需要直接持有 `Rc` 等线程本地工具状态，需另行评估宿主驱动 `AgentRun` 的方案。
+传输验证覆盖本机真实推理、受控模拟服务和上游录制响应。未向公网模型发送内容，未覆盖 WebSocket、HTTP/3、所有代理或所有提供方。传输适配器本身不会放宽 Rig 的工具约束。需要访问 `Rc` 的工具可独立接入[本地工具代理](../crates/rig-compio-tools/README_zh.md)。
 
 ## 复查源码与诊断
 

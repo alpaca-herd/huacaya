@@ -1,6 +1,14 @@
-# Transport design and verification
+# Local tools and transport verification
 
-[Huacaya](../README.md) · [中文详细报告](verification.md) · [Machine-readable results](verification-linux.json) · [Benchmarks](../bench/README.md)
+[Huacaya](../README.md) · [中文详细报告](verification.md) · [Tool data](local-tools-linux.json) · [Transport data](verification-linux.json) · [Benchmarks](../bench/README.md)
+
+## Local tools
+
+The [article reader](../examples/read-link/README.md) runs a genuine Rig agent with a scripted model endpoint and a separate loopback article server. The native tool and its future have independent thread bounds. [Compile-fail tests](../crates/rig-compio-tools/src/lib.rs) isolate each one. The actual GET future is `Send`, while the surrounding `ReadLink::call` holds an `Rc<RefCell<AppState>>` across the await and is `!Send`.
+
+[`ToolProxy`](../crates/rig-compio-tools/src/tool.rs) satisfies Rig’s native `Tool` contract. It forwards arguments and a dispatch-scoped context to a [Compio worker](../crates/rig-compio-tools/src/dispatch.rs). The worker returns a typed result and host metadata on a per-call channel. Only the worker owns the tool. The caller can drop a pending prompt to cancel the local future. The article server observes the disconnection and the next request can finish.
+
+On January 1, 2027, the workspace with local tools passed 63 checks with ignored cases enabled on Linux `Poll`. The isolated per-interface suites also ran on Rust 1.97.1. See the [tool results](local-tools-linux.json) and [guide](../crates/rig-compio-tools/README.md). The December 31 transport measurements below refer to the earlier [baseline](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f).
 
 ## What crosses a thread boundary?
 
@@ -18,7 +26,7 @@ A body keeps a slot until end of stream, failure or drop. Dropping an outstandin
 
 The [0.47 implementation](../crates/rig-cyper/src/v047.rs) turns non-2xx statuses into detailed errors. The [0.48 release candidate implementation](../crates/rig-cyper/src/v048.rs) returns all statuses so Rig can apply its policy. Both disable automatic redirects.
 
-## Local validation
+## Transport baseline
 
 The December 31, 2026 measurements used Manjaro Linux x86_64, kernel 6.18.68-1-MANJARO, Rust 1.100.0 and a separate Rust 1.97.1 toolchain. The two Rig versions used Cyper 0.9.0, Compio 0.19.2 and hyper-util 0.1.23.
 

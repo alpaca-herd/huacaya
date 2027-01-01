@@ -16,10 +16,13 @@ cargo run --locked --example local_agent
 
 默认成员是 [rig-cyper](crates/rig-cyper/)。共享传输逻辑在 `src/transport.rs`，两版 Rig 的状态处理和正文转换分别在 `src/v047.rs`、`src/v048.rs`。[探针](probes/)和[基准](bench/)只用于开发，修改时请保持其可选依赖与默认适配器隔离。
 
+[本地工具库](crates/rig-compio-tools/README_zh.md)的排队和取消逻辑在 `src/dispatch.rs`。两版 Rig 接口共同引入 `src/tool.rs`。请分别启用两版功能运行[文章读取测试](examples/read-link/README_zh.md)。工作区的全部功能测试也会运行两个示例程序的测试。
+
 ## 根据改动选择检查项
 
 ```bash
 cargo fmt --all --check
+rustfmt --edition 2024 --check crates/rig-compio-tools/src/tool.rs
 cargo test --locked
 cargo test --locked -p rig-cyper --no-default-features --features rig-048
 cargo test --locked --workspace --all-features

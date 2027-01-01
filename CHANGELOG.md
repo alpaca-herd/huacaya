@@ -6,6 +6,7 @@
 
 ### Added
 
+- [`rig-compio-tools`](crates/rig-compio-tools/) keeps `!Send` tool futures on their owning Compio thread. The [ReadLink demo](examples/read-link/) uses a real loopback GET and checks cancellation, cache identity and foreign-thread callers.
 - The [`rig-cyper` adapter](crates/rig-cyper/) for Rig 0.47.2 and 0.48.0-rc.5, using Cyper 0.9.0 on Compio 0.19.2.
 - Shared connection pools, bounded concurrency and queueing, per-read timeouts, cancellation and shutdown handling.
 - HTTP/1.1 and HTTP/2 over Rustls, streaming bodies, multipart forms and version-specific error handling.

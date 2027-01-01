@@ -8,6 +8,8 @@
 
 [**rig-cyper**](crates/rig-cyper/) lets a [Rig](https://github.com/0xPlaygrounds/rig) agent use the [Compio](https://github.com/compio-rs/compio) runtime your application already runs. [Cyper](https://github.com/compio-rs/cyper) handles HTTP. Rig keeps its provider APIs, streaming decoders and tool calls.
 
+[**rig-compio-tools**](crates/rig-compio-tools/) lets a tool keep `Rc<RefCell<AppState>>` across an asynchronous operation. A small proxy implements Rig’s native `Tool` interface while Compio runs the tool on its owner thread. Each library can be used independently.
+
 ## Try it without an API key
 
 Use Rust 1.97.1 or later. Cargo fetches dependencies on the first build. The example itself talks only to a loopback server.
@@ -19,6 +21,18 @@ cargo run --locked --example local_agent
 ```
 
 The [example](crates/rig-cyper/examples/local_agent.rs) checks an ordinary response, reads text split across server-sent events and executes an addition tool. The server checks the tool call ID and the result before returning `17 + 25 = 42`. The last line reports the Compio driver and checks that no Tokio runtime is active on the current thread.
+
+## Use a thread-local tool
+
+From a checkout with both crates, run the [article reader](examples/read-link/README.md).
+
+```bash
+cargo run --locked -p huacaya-read-link
+```
+
+The model endpoint asks for article 0. While its real HTTP GET is pending, the app borrows the same state mutably and selects article 1. The tool then caches the body under ID 0 and returns it to Rig. Both HTTP servers use loopback. The model reply is scripted.
+
+Implement [`LocalTool`](crates/rig-compio-tools/src/tool.rs), build `ToolProxy::new(reader)?` inside Compio and register it with `.tool(proxy)`. The [tool guide](crates/rig-compio-tools/README.md) covers limits, cancellation and both Rig versions.
 
 ## Add it to a Rig application
 
@@ -70,11 +84,13 @@ Cyper's client and connector stay on their owning Compio thread. Rig receives a 
 | Path | Purpose |
 | --- | --- |
 | [`crates/rig-cyper`](crates/rig-cyper/) | The library selected by `cargo build` and `cargo test` at the root |
+| [`crates/rig-compio-tools`](crates/rig-compio-tools/) | Typed tool proxies and a bounded Compio-local worker |
+| [`examples/read-link`](examples/read-link/) | Single-threaded agent demo and cross-thread regression tests |
 | [`probes`](probes/) | Compile-time and runtime checks for Cyper and both Rig versions |
 | [`bench`](bench/README.md) | Isolated Compio and Tokio clients with loopback measurements |
 | [`docs`](docs/README.md) | Test results, coverage and reproduction instructions |
 
-Run `cargo test --locked --workspace --all-features` for the three members. The optional [source comparison](probes/upstream/Cargo.toml) uses its own lockfile and adjacent upstream checkouts. Normal builds do not need those checkouts.
+Run `cargo test --locked --workspace --all-features` for all five members. The optional [source comparison](probes/upstream/Cargo.toml) uses its own lockfile and adjacent upstream checkouts. Normal builds do not need those checkouts.
 
 [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [Acknowledgements](ACKNOWLEDGEMENTS.md) · [MIT license](LICENSE)
 

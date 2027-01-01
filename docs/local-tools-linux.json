@@ -1,0 +1,85 @@
+{
+  "date": "2027-01-01",
+  "os": "Linux",
+  "kernel": "6.18.68-1-MANJARO",
+  "architecture": "x86_64",
+  "source_commit": "fbe62e69f300546b8c9aa74d40db0bfc0441f2e5",
+  "lockfile_sha256": "a95fe6dc1c443374fa8ef7ba79d88f35690e81e54772486faecebf17253d0aa1",
+  "versions": {
+    "rig": [
+      "0.47.2",
+      "0.48.0-rc.5"
+    ],
+    "rig-compio-tools": [
+      "0.1.0"
+    ],
+    "rig-cyper": [
+      "0.1.0"
+    ],
+    "cyper": [
+      "0.9.0"
+    ],
+    "compio": [
+      "0.19.2"
+    ]
+  },
+  "workspace_all_features_including_ignored_poll_rust_1_100_0": {
+    "passed": 63,
+    "failed": 0,
+    "ignored": 0
+  },
+  "isolated_tools_and_demo_poll_rust_1_97_1": {
+    "rig-047": {
+      "passed": 19,
+      "failed": 0,
+      "ignored": 0
+    },
+    "rig-048": {
+      "passed": 19,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "release_repetitions_rust_1_100_0": [
+    {
+      "feature": "rig-047",
+      "driver": "Poll",
+      "rounds": 25,
+      "passed": 400,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "feature": "rig-047",
+      "driver": "IoUring",
+      "rounds": 25,
+      "passed": 400,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "feature": "rig-048",
+      "driver": "Poll",
+      "rounds": 25,
+      "passed": 400,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "feature": "rig-048",
+      "driver": "IoUring",
+      "rounds": 25,
+      "passed": 400,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "model": "scripted Chat Completions loopback endpoint",
+  "article": "HTTP/1.1 loopback GET",
+  "non_doc_tests_per_round": {
+    "bounds": 3,
+    "context": 2,
+    "worker": 6,
+    "read_link": 5
+  }
+}

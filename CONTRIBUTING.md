@@ -16,10 +16,13 @@ cargo run --locked --example local_agent
 
 The default member is [rig-cyper](crates/rig-cyper/). Put transport changes in `src/transport.rs` and keep interface-specific status and body handling in `src/v047.rs` or `src/v048.rs`. The [probes](probes/) and [benchmarks](bench/) are private development packages. Keep their optional dependencies out of the default adapter.
 
+For [local tools](crates/rig-compio-tools/), keep queueing and cancellation in `src/dispatch.rs`. Both Rig modules include `src/tool.rs`. Run the [article reader tests](examples/read-link/README.md) separately for each interface. The workspace-wide command also exercises both demo binaries.
+
 ## Choose checks for the change
 
 ```bash
 cargo fmt --all --check
+rustfmt --edition 2024 --check crates/rig-compio-tools/src/tool.rs
 cargo test --locked
 cargo test --locked -p rig-cyper --no-default-features --features rig-048
 cargo test --locked --workspace --all-features

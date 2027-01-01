@@ -6,6 +6,7 @@
 
 ### 新增
 
+- [`rig-compio-tools`](crates/rig-compio-tools/README_zh.md) 在所属 Compio 线程执行 `!Send` 工具 Future。[ReadLink 示例](examples/read-link/README_zh.md)通过真实的回环 GET 验证取消、缓存归属和跨线程调用。
 - [`rig-cyper` 适配器](crates/rig-cyper/README_zh.md)支持 Rig 0.47.2 和 0.48.0-rc.5，使用 Cyper 0.9.0 和 Compio 0.19.2。
 - 共享连接池、有界并发与排队、逐块读取超时、取消和运行时退出处理。
 - 基于 Rustls 的 HTTP/1.1 和 HTTP/2、流式正文、multipart 表单及分版本的错误处理。

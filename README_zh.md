@@ -8,6 +8,8 @@
 
 通过 [**rig-cyper**](crates/rig-cyper/README_zh.md)，[Rig](https://github.com/0xPlaygrounds/rig) 智能体可以复用应用已有的 [Compio](https://github.com/compio-rs/compio) 运行时。[Cyper](https://github.com/compio-rs/cyper) 负责 HTTP 请求，模型提供方接口、流式解码和工具调用仍由 Rig 处理。
 
+通过 [**rig-compio-tools**](crates/rig-compio-tools/README_zh.md)，工具可以在异步操作前后访问同一份 `Rc<RefCell<AppState>>`。代理实现 Rig 原生 `Tool` 接口，Compio 在所属线程上执行工具。两个库可以独立使用。
+
 ## 无需 API 密钥，先在本机运行
 
 使用 Rust 1.97.1 或更高版本。首次构建时 Cargo 需要获取依赖，示例运行期间只访问本机回环地址。
@@ -19,6 +21,18 @@ cargo run --locked --example local_agent
 ```
 
 [示例](crates/rig-cyper/examples/local_agent.rs)先验证普通响应和分段的 SSE 文本，再实际调用加法工具。模拟服务核对工具调用 ID 和计算结果后，才会返回 `17 + 25 = 42`。最后一行显示 Compio 使用的驱动，并检查当前线程没有运行 Tokio。
+
+## 使用线程本地工具
+
+从包含两个 crate 的工作区根目录启动[文章读取示例](examples/read-link/README_zh.md)。
+
+```bash
+cargo run --locked -p huacaya-read-link
+```
+
+模型端请求文章 0。在真实的 HTTP GET 等待响应期间，应用对同一份状态取得可变借用并切换到文章 1。工具随后把正文写入文章 0 的缓存，并将它返回给 Rig。两个 HTTP 端点都在本机，模型回复由脚本提供。
+
+为工具实现 [`LocalTool`](crates/rig-compio-tools/src/tool.rs)，在 Compio 内通过 `ToolProxy::new(reader)?` 构建代理，再用 `.tool(proxy)` 注册。[工具指南](crates/rig-compio-tools/README_zh.md)介绍并发限制、取消行为和两版 Rig 的接入方式。
 
 ## 在 Rig 应用中接入
 
@@ -70,11 +84,13 @@ Cyper 客户端及连接器留在创建它们的 Compio 线程。Rig 持有可�
 | 路径 | 用途 |
 | --- | --- |
 | [`crates/rig-cyper`](crates/rig-cyper/) | 在根目录运行 `cargo build` 和 `cargo test` 时默认选中的库 |
+| [`crates/rig-compio-tools`](crates/rig-compio-tools/README_zh.md) | 类型化工具代理和有界的 Compio 本地任务 |
+| [`examples/read-link`](examples/read-link/README_zh.md) | 单线程 Agent 示例和跨线程回归测试 |
 | [`probes`](probes/) | 检查 Cyper 的编译期和运行时约束，验证两版 Rig |
 | [`bench`](bench/README_zh.md) | 分别构建 Compio 和 Tokio 客户端，测量本机回环表现 |
 | [`docs`](docs/verification.md) | 线程约束、实测数据和复现步骤 |
 
-执行 `cargo test --locked --workspace --all-features` 可检查三个成员。[源码对照](probes/upstream/Cargo.toml)使用独立锁文件和相邻的上游仓库，普通构建无需额外克隆这些仓库。
+执行 `cargo test --locked --workspace --all-features` 可检查全部五个成员。[源码对照](probes/upstream/Cargo.toml)使用独立锁文件和相邻的上游仓库，普通构建无需额外克隆这些仓库。
 
 [参与贡献](CONTRIBUTING_zh.md) · [更新记录](CHANGELOG_zh.md) · [致谢](ACKNOWLEDGEMENTS_zh.md) · [MIT 许可证](LICENSE)
 
