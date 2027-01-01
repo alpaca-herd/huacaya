@@ -2,17 +2,33 @@
 
 [Huacaya](../README.md) · [中文详细报告](verification.md) · [Tool data](local-tools-linux.json) · [Transport data](verification-linux.json) · [Benchmarks](../bench/README.md)
 
+## Cyper Git baseline
+
+The [workspace](../Cargo.toml) tracks Cyper `master`. The [lockfile](../Cargo.lock) selects [`a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f) for both `cyper` and `cyper-core`, with Compio `0.20.0-beta.2` from crates.io. The host, transport and local tools must use a compatible runtime. See [updating Cyper](../CONTRIBUTING.md#update-cyper) for the upgrade and packaging procedure.
+
+On January 1, 2027, all 68 workspace checks passed on each of Linux `Poll` and `IoUring` with Rust 1.100.0. The run included the default pool timeout, both Rig recording replays and the thread-local tool examples. All 68 checks also passed on Rust 1.97.1 with `Poll`. On Rust 1.97.1, external test applications for both Rig interfaces ran the pool configuration example using a path dependency and then a Git dependency on local Huacaya `main`. Separate hosts ran the file-reading tool without Cyper. No live model service was contacted.
+
+The [Git baseline results](cyper-master-linux.json) record the lockfile hash and separate the suites below. Some cases also occur in the workspace run.
+
+| Check | Result with Cyper `a17af9e` |
+| --- | --- |
+| Mixed requests on two drivers and two Rig versions | 40,960 requests with equal numbers of completions, cancellations, truncations and 503 responses. All eight batches returned to their initial socket count. |
+| Pool and HTTP/2 cancellation | Five release tests ran 25 times per driver. All 250 executions passed. |
+| Loopback HTTPS | 4,800 requests with fully consumed responses. In separate tests, 800 early SSE endings closed the unfinished connection and all 800 follow-up calls succeeded. |
+| Offline GPT-2 | 48 requests over HTTP/1.1 and HTTP/2 matched the eight-token reference. |
+| Isolated archives | 36 regular transport checks passed from workspace sources. The two opt-in cases ran in the full suite. The extracted tool crate passed all 16 checks. |
+
 ## Local tools
 
 The [article reader](../examples/read-link/README.md) runs a genuine Rig agent with a scripted model endpoint and a separate loopback article server. The native tool and its future have independent thread bounds. [Compile-fail tests](../crates/rig-compio-tools/src/lib.rs) isolate each one. The actual GET future is `Send`, while the surrounding `ReadLink::call` holds an `Rc<RefCell<AppState>>` across the await and is `!Send`.
 
 [`ToolProxy`](../crates/rig-compio-tools/src/tool.rs) satisfies Rig’s native `Tool` contract. It forwards arguments and a dispatch-scoped context to a [Compio worker](../crates/rig-compio-tools/src/dispatch.rs). The worker returns a typed result and host metadata on a per-call channel. Only the worker owns the tool. The caller can drop a pending prompt to cancel the local future. The article server observes the disconnection and the next request can finish.
 
-On January 1, 2027, the workspace with local tools passed 63 checks with ignored cases enabled on Linux `Poll`. The isolated per-interface suites also ran on Rust 1.97.1. See the [tool results](local-tools-linux.json) and [guide](../crates/rig-compio-tools/README.md). The December 31 transport measurements below refer to the earlier [baseline](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f).
+Before the Git migration, the workspace with local tools passed 63 checks with ignored cases enabled on Linux `Poll`. The isolated per-interface suites also ran on Rust 1.97.1. See the [tool results](local-tools-linux.json) and [guide](../crates/rig-compio-tools/README.md). The December 31 transport measurements below refer to the earlier [baseline](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f).
 
 ## What crosses a thread boundary?
 
-Rig’s native HTTP client must be shareable and return movable futures. Cyper 0.9.0 normally holds a thread-local client. With `cyper/sync`, a raw send future can pass the type check and still panic in the connector's thread guard if first polled on another thread.
+Rig’s native HTTP client must be shareable and return movable futures. Cyper on the locked Git revision normally holds a thread-local client. With `cyper/sync`, a raw send future can pass the type check and still panic in the connector's thread guard if first polled on another thread.
 
 The [transport](../crates/rig-cyper/src/transport.rs) keeps the client and send futures on the Compio runtime that created them. A bounded queue accepts owned HTTP requests. Each response has its own reply channel. Closing the runtime drains queued reply senders so callers wake up even when client handles still exist.
 
@@ -26,7 +42,7 @@ A body keeps a slot until end of stream, failure or drop. Dropping an outstandin
 
 The [0.47 implementation](../crates/rig-cyper/src/v047.rs) turns non-2xx statuses into detailed errors. The [0.48 release candidate implementation](../crates/rig-cyper/src/v048.rs) returns all statuses so Rig can apply its policy. Both disable automatic redirects.
 
-## Transport baseline
+## Earlier transport measurements
 
 The December 31, 2026 measurements used Manjaro Linux x86_64, kernel 6.18.68-1-MANJARO, Rust 1.100.0 and a separate Rust 1.97.1 toolchain. The two Rig versions used Cyper 0.9.0, Compio 0.19.2 and hyper-util 0.1.23.
 
@@ -45,11 +61,18 @@ The [loopback demo](../crates/rig-cyper/examples/local_agent.rs) checks for Comp
 
 ## Idle connections
 
-The [pinned Cyper 0.9.0 builder](https://github.com/compio-rs/cyper/blob/v0.9.0/cyper/src/client.rs#L527-L532) sets the HTTP timer but omits the pool timer. The [94-second observation](../crates/rig-cyper/tests/http/idle.rs) saw the old HTTP/1.1 socket close when the next request checked out a connection. Idle expiry and cancellation of an active request are separate cases.
+The [current builder](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/src/client.rs#L534-L544) installs the Compio timer for the connection pool. The [HTTP/1.1 test](../crates/rig-cyper/tests/http/idle.rs) reuses a socket, keeps the client alive and waits for EOF before sending another request. It then verifies that a fresh connection works. An open HTTP/2 response survives multiple idle scans and finishes before the server observes connection shutdown.
 
-On December 31, 2026, [Cyper PR #87](https://github.com/compio-rs/cyper/pull/87) added the pool timer and overrides for idle timeout and maximum idle connections per host. [Commit `a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f) came after the [0.10.0-beta.2 tag](https://github.com/compio-rs/cyper/tree/v0.10.0-beta.2). Neither that tag nor Huacaya's current pin contains the change.
+| Linux driver | 250 ms threshold | Default 90 s threshold |
+| --- | ---: | ---: |
+| Poll | 500 ms | 180.000 s |
+| IoUring | 499 ms | 179.999 s |
 
-In a separate checkout with this commit and Compio 0.20.0-beta.2, all six [upstream pool tests](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/tests/pool.rs) passed on both drivers. A follow-up test kept the client alive after two requests spaced 300 ms apart. With no third request, the HTTP/1.1 connection closed about 179.7 seconds after the second response. A periodic scan can miss a recently reused socket on its first pass. Observing 94 seconds alone cannot establish that eviction is missing. A separate cleartext HTTP/2 test with a 250 ms idle timeout observed closure after 450–453 ms. These results cover the pool change only.
+Each value comes from the Rust 1.100.0 workspace run and measures from the second response to EOF. A scan can run before the most recently returned connection has reached its idle threshold. The test allows 210 seconds for two default scans. The [builder guide](../crates/rig-cyper/README.md#configure-a-shared-client) also covers disabling expiry while retaining reuse and disabling pooling entirely.
+
+On December 31, 2026, [Cyper PR #87](https://github.com/compio-rs/cyper/pull/87) added the pool timer and overrides for idle timeout and maximum idle connections per host. [Commit `a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f) came after the [0.10.0-beta.2 tag](https://github.com/compio-rs/cyper/tree/v0.10.0-beta.2). The tag and this commit both report version `0.10.0-beta.2`. Only the later commit includes the pool change.
+
+An earlier standalone experiment used this commit and Compio 0.20.0-beta.2. All six [upstream pool tests](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/tests/pool.rs) passed on both drivers. A follow-up test kept the client alive after two requests spaced 300 ms apart. With no third request, the HTTP/1.1 connection closed about 179.7 seconds after the second response. A periodic scan can miss a recently reused socket on its first pass. Observing 94 seconds alone cannot establish that eviction is missing. A separate cleartext HTTP/2 test with a 250 ms idle timeout observed closure after 450–453 ms. These results cover the pool change only.
 
 ## Reproduction
 
@@ -57,7 +80,7 @@ Start with the [contributor checks](../CONTRIBUTING.md). The following optional 
 
 ### Upstream checkouts
 
-For a new checkout, prepare the following three directories under the sibling directory `参考文件`. If you already have work in those directories, use a separate parent directory for this exercise. The pins reproduce the [contract probes](../probes/README.md), including the earlier Cyper snapshot. They are independent of the later pool experiment.
+For a new checkout, prepare the following three directories under the sibling directory `参考文件`. If you already have work in those directories, use a separate parent directory for this exercise. The [contract probes](../probes/README.md) use the same Cyper revision as the workspace, together with local snapshots of Rig and Compio.
 
 ```bash
 mkdir -p ../参考文件
@@ -65,7 +88,7 @@ git clone --no-checkout https://github.com/0xPlaygrounds/rig.git ../参考文件
 git clone --no-checkout https://github.com/compio-rs/cyper.git ../参考文件/cyper
 git clone --no-checkout https://github.com/compio-rs/compio.git ../参考文件/compio
 git -C ../参考文件/rig switch --detach 55796a73bcc9c8de271827ce753844ae6910dfb5
-git -C ../参考文件/cyper switch --detach 3d0b2cecfeeb6ea167407c2e75b3cfcb3b7d7d1a
+git -C ../参考文件/cyper switch --detach a17af9e983dab5676f63556d525411d10757f58f
 git -C ../参考文件/compio switch --detach 65622b6044715f2e1093ffeeea5353e539e880c2
 ```
 
@@ -75,7 +98,7 @@ cargo test --locked --manifest-path probes/upstream/Cargo.toml
 cargo test --locked --manifest-path probes/upstream/Cargo.toml --features sync
 ```
 
-The first command includes the 94-second observation and the two recorded-response tests. To inspect the default Cyper type failures separately, see [the probes guide](../probes/README.md).
+The first command includes the default pool timeout and the two recorded-response tests. To inspect the default Cyper type failures separately, see [the probes guide](../probes/README.md).
 
 ### Local HTTPS and inference
 

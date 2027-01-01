@@ -2,6 +2,22 @@
 
 [English summary](README.md) · [项目首页](../README_zh.md) · [工具数据](local-tools-linux.json) · [传输数据](verification-linux.json) · [本机性能对照](../bench/README_zh.md)
 
+## Cyper Git 基线
+
+2027 年 1 月 1 日，[工作区清单](../Cargo.toml)改为跟踪 Cyper 的 Git `master`。[Cargo.lock](../Cargo.lock)将 `cyper` 和 `cyper-core` 固定到同一提交 [`a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f)。两个库与示例共享 crates.io 的 Compio `0.20.0-beta.2`。Rig 仍支持 0.47.2 和 0.48.0-rc.5。[升级步骤](../CONTRIBUTING_zh.md#更新-cyper)包含锁文件和分发说明。
+
+在 Rust 1.100.0 下，Linux `Poll` 和 `IoUring` 分别通过 68 项工作区测试，各自 0 失败、0 跳过。两次都启用了全部功能并包含默认跳过的连接回收及两版录制响应回放。在最低支持版本 Rust 1.97.1 上，`Poll` 也通过全部 68 项。两版接口还在 Rust 1.97.1 的独立宿主中分别使用路径依赖和本地 Git `main` 依赖运行了连接池配置示例。独立工具示例无需引入 Cyper。所有模型请求均发往本机回环服务。
+
+[本次结构化结果](cyper-master-linux.json)记录了锁文件摘要、依赖来源与各组测试。各组存在重叠，不能直接相加。
+
+| 检查 | Cyper `a17af9e` 的结果 |
+| --- | --- |
+| 混合并发 | 两种驱动、两版 Rig、两种读取方式共 40,960 次请求。成功、取消、断流、503 各占四分之一。8 批测试进程的套接字数量在每批前后均为 0。 |
+| 连接池与 HTTP/2 取消 | 在优化构建中，每个驱动重复 25 轮，每轮 5 项，合计 250 次执行全部通过。 |
+| 回环 HTTPS | 4,800 次完整响应请求验证连接复用。另有 800 次提前结束的 SSE，服务端确认旧连接断开，后续 800 次 Agent 调用均成功。 |
+| 离线 GPT-2 | 两种驱动、两版 Rig 使用 HTTP/1.1 和 HTTP/2 共完成 48 次推理，逐次匹配 8 个参考 token。 |
+| 独立解包 | 保留 Git 依赖和锁文件的工作区源码包通过 36 项适配器常规检查，两个可选用例由完整套件覆盖。工具库的 `.crate` 解包通过 16 项测试。 |
+
 ## 线程本地工具
 
 2027 年 1 月 1 日，在 Rig 0.47.2 和 0.48.0-rc.5 上分别验证了[文章读取工具](../examples/read-link/README_zh.md)。`rig-compio-tools` 在原生 `Tool` 边界提供代理，工具本体和 Future 由 Compio 本地任务持有。保留 Rig 的模型、工具注册和 Agent 循环，无需修改任何上游 crate。
@@ -13,17 +29,17 @@
 | 跨线程与取消 | [端到端用例](../examples/read-link/src/read_link/tests.rs)在没有 Compio 上下文的另一线程构建并运行 Agent，工具仍在原线程执行。丢弃等待中的 Agent 调用后，服务端观察到连接终止，缓存无残留，下一次调用成功。 |
 | 调度与上下文 | [调度测试](../crates/rig-compio-tools/tests/worker.rs)覆盖排队、取消、乱序完成和运行时销毁。[上下文测试](../crates/rig-compio-tools/tests/context.rs)核对输入槽、结果元数据和结构化拒绝信息，防止取消后读到上次结果。 |
 
-当前工作区在 Linux `Poll` 上包含默认跳过用例共 63 项通过。Rust 1.97.1 上分别启用两版接口，每版 19 项通过。详细的重复测试口径、驱动和锁文件见[本地工具结果](local-tools-linux.json)。模型端使用受控回复，未评估云端模型的工具选择能力。
+迁移 Cyper 前，工作区在 Linux `Poll` 上包含默认跳过用例共 63 项通过。Rust 1.97.1 上分别启用两版接口，每版 19 项通过。详细的重复测试口径、驱动和锁文件见[本地工具结果](local-tools-linux.json)。模型端使用受控回复，未评估云端模型的工具选择能力。
 
-## HTTP 传输基线
+## 历史传输验证
 
-下文是 [`73199da` 对应的基线](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f)。2026-12-31，Manjaro Linux x86_64，内核 `6.18.68-1-MANJARO`。主工具链为 Rust 和 Cargo 1.100.0，另用独立工具链验证了清单声明的 Rust 1.97.1。
+以下历史测量来自 [`73199da` 对应的基线](https://github.com/alpaca-herd/huacaya/commit/73199da50f41aa0c74889948378d864ce127f43f)。2026-12-31，Manjaro Linux x86_64，内核 `6.18.68-1-MANJARO`。主工具链为 Rust 和 Cargo 1.100.0，另用独立工具链验证了清单声明的 Rust 1.97.1。
 
 **结论**　可以保留 Rig 的模型、流式解码器和 Agent。原生平台上，Cyper 的发送过程需要留在创建它的线程。响应字节流可以直接交给 Rig。`rig-cyper` 实现传输接口，不改动上游 crate，也没有另写 Agent Driver。
 
 ## 版本与来源
 
-主工程使用注册表发布的 crate，由 [Cargo.lock](../Cargo.lock) 固定具体版本。`.cargo_vcs_info.json` 对应的上游提交已与克隆的标签核对。右栏是本次源码探针使用的固定快照，独立于后续提交。
+下表仅记录 2026 年 12 月 31 日的历史测量。该版本使用注册表发布的 crate，具体版本见[当时的锁文件](https://github.com/alpaca-herd/huacaya/blob/73199da50f41aa0c74889948378d864ce127f43f/Cargo.lock)。右栏是当时用于对照的固定快照。
 
 | 仓库 | 主工程验证版本与提交 | `参考文件/` 默认分支快照 |
 | --- | --- | --- |
@@ -31,7 +47,7 @@
 | Cyper | `v0.9.0` · `d92be2a26ed2df956f05c24423b2131c02aa9e9c` | `master` · `3d0b2cecfeeb6ea167407c2e75b3cfcb3b7d7d1a`，清单版本 `0.10.0-beta.1` |
 | Compio | `v0.19.2` · `1ff9aedeaf69939459fa45aef664d0a7eec856a0` | `master` · `65622b6044715f2e1093ffeeea5353e539e880c2`，清单版本 `0.20.0-beta.2` |
 
-[发布版探针](../probes/Cargo.toml)和[源码探针](../probes/upstream/Cargo.toml)共用[测试代码](../probes/src/lib.rs)。后者通过路径依赖和 `[patch.crates-io]` 使用三个本地仓库。两个快照给出的约束结论一致。主工程的两种 Rig 功能都使用稳定版 Cyper 和 Compio。下文的[上游连接池复测](#连接池及范围)另外使用了一个较新的 Cyper 提交。
+[工作区探针](../probes/Cargo.toml)和[源码探针](../probes/upstream/Cargo.toml)共用[测试代码](../probes/src/lib.rs)。后者通过路径依赖和 `[patch.crates-io]` 使用三个本地仓库。升级后两组探针都使用 `a17af9e`，与历史快照的线程约束结论一致。[连接池行为](#连接池及范围)已改变。
 
 ## 逐项检查
 
@@ -55,9 +71,9 @@ Rig 的 `WasmCompatSend`、`WasmCompatSync` 在原生平台分别要求 `Send` �
 - [传输实现](../crates/rig-cyper/src/transport.rs)通过 `Runtime::try_current()` 获取宿主运行时，使用 `spawn` 启动一个本地任务。`for_each_concurrent` 限制并发。取消时优先检查回复通道，已丢弃的排队请求不发出。收到响应头后，默认只传递 `bytes_stream()` 和一个用于归还名额的发送端。连接器、解析器、连接和响应扩展始终留在原线程。启用 `io_timeout` 后每次只接受一个读取请求，等待读取时同时监听取消。无 `unsafe impl` 或手工声明线程安全的包装。
 - 表单复用 Rig 的编码器。保留自定义边界、文件名、MIME、重复字段和二进制数据，替换过期的正文长度和内容类型。仅支持已在内存中的表单。自动重定向策略与默认的 `rig-reqwest` 有差异，模型 URL 应直接指向最终服务。
 
-## 已执行的验证
+## 历史测试结果
 
-根目录是 `huacaya` 虚拟工作区，默认构建 `crates/rig-cyper`。基准和发布版探针是同一工作区的私有成员。所有正常成员都可脱离 `参考文件/` 独立构建。源码探针的 `[patch]` 和锁文件只用于本地上游对照。[结构化结果](verification-linux.json)记录了根锁文件的 SHA-256、各套件计数、每批混合请求及两种驱动上的 HTTPS 结果。
+根目录是 `huacaya` 虚拟工作区，默认构建 `crates/rig-cyper`。基准和契约探针是同一工作区的私有成员。所有正常成员都可脱离 `参考文件/` 独立构建。源码探针的 `[patch]` 和锁文件只用于本地上游对照。[历史结构化结果](verification-linux.json)记录了当时根锁文件的 SHA-256、各套件计数、每批混合请求及两种驱动上的 HTTPS 结果。
 
 在 `Poll` 上测试整个工作区，37 项通过，0 失败，0 跳过。单独测试 `rig-cyper` 时有 33 项，包括 25 项 HTTP 检查、1 项并发、1 项录制响应回放、2 项运行时退出、2 项离线示例和 2 项文档测试。两个数字有重叠，不能相加。下面两条命令需要相邻的 Rig 仓库提供录制响应，并会等待空闲连接测试结束。
 
@@ -155,20 +171,29 @@ export RIG_CYPER_MODEL_DIR="$HOME/.cache/huggingface/hub/models--gpt2/snapshots/
 
 离线示例在请求前后、流式事件及工具回调中确认有 Compio 上下文且没有当前 Tokio 上下文。Linux 调试二进制的 `nm -C` 结果包含 `Handle::try_current`，未见 Tokio 的 `Builder::build` 或 `Runtime::block_on`。对照用的 Reqwest 二进制能看到这些符号。结合 Cyper 的 `CompioExecutor` 和 `CompioTimer` 实现，这些证据支持所测路径没有额外启动 Tokio。该结论不排除应用的其他依赖自行启动运行时，也不意味着整个进程只有一条操作系统线程。
 
-### 连接池及范围
+## 连接池及范围
 
-**当前依赖。** [Cyper 0.9.0](https://github.com/compio-rs/cyper/blob/v0.9.0/cyper/src/client.rs#L527-L532) 和源码探针使用的 `3d0b2ce` 均设置 `timer(CompioTimer)`，未设置 `pool_timer`。hyper-util 0.1.23 缺少连接池计时器时不会启动定期回收。[空闲连接测试](../crates/rig-cyper/tests/http/idle.rs)在同一条 HTTP/1.1 连接上完成两次请求后空闲 94 秒。第三次请求触发旧连接回收并使用新连接。主动取消的行为另行验证。
+**迁移后的工作区。** [Cyper 构建器](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/src/client.rs#L534-L544)同时设置 HTTP 和连接池计时器，随后由所属 Compio 运行时驱动。[空闲连接测试](../crates/rig-cyper/tests/http/idle.rs)在同一条 HTTP/1.1 连接上完成两次请求。测试保留客户端，等待服务端读到 EOF 后再发送第三次请求，并验证新连接可用。下表取自 Rust 1.100.0 工作区全量运行。
 
-**后续上游改动。** 2026 年 12 月 31 日，[Cyper PR #87](https://github.com/compio-rs/cyper/pull/87) 合入 [`a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f)，启用 HTTP/1.1 和 HTTP/2 的连接池计时器，并开放 `pool_idle_timeout` 和 `pool_max_idle_per_host`。该提交晚于 [0.10.0-beta.2 标签](https://github.com/compio-rs/cyper/tree/v0.10.0-beta.2)。两者清单版本相同，代码有差异。
+| Linux 驱动 | 设置 250 ms，第二次响应至 EOF | 默认 90 秒，第二次响应至 EOF |
+| --- | ---: | ---: |
+| Poll | 500 ms | 180.000 秒 |
+| IoUring | 499 ms | 179.999 秒 |
 
-临时工作区使用该提交和 Compio 0.20.0-beta.2。保留适配器实现，按新版 cyper-core 接口调整 HTTP/2 测试服务器的套接字包装。两种驱动均通过全部六项[上游连接池测试](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/tests/pool.rs)。额外对照保持客户端存活，持续驱动运行时，完成两次请求后不再发送第三次请求。
+两种驱动还验证了 `pool_idle_timeout(None)` 保留克隆句柄间的复用，`pool_max_idle_per_host(0)` 禁用连接池，以及跨过多个扫描周期的 HTTP/2 活跃响应仍可完整读完。默认回收测试允许 210 秒，覆盖两轮扫描。[配置示例](../crates/rig-cyper/README_zh.md#配置共享客户端)说明了空闲超时与 I/O 超时的区别。
+
+**历史对照。** [Cyper 0.9.0](https://github.com/compio-rs/cyper/blob/v0.9.0/cyper/src/client.rs#L527-L532) 和旧源码探针使用的 `3d0b2ce` 均未设置 `pool_timer`。旧测试在 94 秒后发出第三次请求，此时才观察到旧连接关闭。
+
+**上游修复。** 2026 年 12 月 31 日，[Cyper PR #87](https://github.com/compio-rs/cyper/pull/87) 合入 [`a17af9e`](https://github.com/compio-rs/cyper/commit/a17af9e983dab5676f63556d525411d10757f58f)，启用 HTTP/1.1 和 HTTP/2 的连接池计时器，并开放 `pool_idle_timeout` 和 `pool_max_idle_per_host`。该提交晚于 [0.10.0-beta.2 标签](https://github.com/compio-rs/cyper/tree/v0.10.0-beta.2)。两者清单版本相同，代码有差异。
+
+正式迁移前，临时工作区使用该提交和 Compio 0.20.0-beta.2。保留适配器实现，按新版 cyper-core 接口调整 HTTP/2 测试服务器的套接字包装。两种驱动均通过全部六项[上游连接池测试](https://github.com/compio-rs/cyper/blob/a17af9e983dab5676f63556d525411d10757f58f/cyper/tests/pool.rs)。额外对照保持客户端存活，持续驱动运行时，完成两次请求后不再发送第三次请求。
 
 | 驱动 | HTTP/1.1 默认超时，第二次响应到 EOF | HTTP/2 明文回环，配置 250 ms 到连接结束 |
 | --- | ---: | ---: |
 | Poll | 179.693 秒 | 453 ms |
 | IoUring | 179.700 秒 | 450 ms |
 
-HTTP/1.1 对照中两次请求相隔 300 ms。定期扫描与最后一次归还连接的时刻不同步，复用可能使连接在首轮扫描时尚未空闲满 90 秒。**仅观察 94 秒不足以判断是否启用了主动回收。** 这组复测只覆盖连接池行为，工作区仍固定使用 Cyper 0.9.0。
+HTTP/1.1 对照中两次请求相隔 300 ms。定期扫描与最后一次归还连接的时刻不同步，复用可能使连接在首轮扫描时尚未空闲满 90 秒。**仅观察 94 秒不足以判断是否启用了主动回收。** 这组早期复测只覆盖连接池行为。正式迁移后的测试在服务端读到 EOF 后才发出新请求。
 
 传输验证覆盖本机真实推理、受控模拟服务和上游录制响应。未向公网模型发送内容，未覆盖 WebSocket、HTTP/3、所有代理或所有提供方。传输适配器本身不会放宽 Rig 的工具约束。需要访问 `Rc` 的工具可独立接入[本地工具代理](../crates/rig-compio-tools/README_zh.md)。
 
@@ -182,7 +207,7 @@ git clone --no-checkout https://github.com/0xPlaygrounds/rig.git ../参考文件
 git clone --no-checkout https://github.com/compio-rs/cyper.git ../参考文件/cyper
 git clone --no-checkout https://github.com/compio-rs/compio.git ../参考文件/compio
 git -C ../参考文件/rig switch --detach 55796a73bcc9c8de271827ce753844ae6910dfb5
-git -C ../参考文件/cyper switch --detach 3d0b2cecfeeb6ea167407c2e75b3cfcb3b7d7d1a
+git -C ../参考文件/cyper switch --detach a17af9e983dab5676f63556d525411d10757f58f
 git -C ../参考文件/compio switch --detach 65622b6044715f2e1093ffeeea5353e539e880c2
 ```
 
@@ -191,11 +216,14 @@ git -C ../参考文件/compio switch --detach 65622b6044715f2e1093ffeeea5353e539
 ```bash
 git -C ../参考文件/rig show v0.47.2:crates/rig-http/src/http_client/mod.rs | sed -n '165,219p'
 git -C ../参考文件/rig show v0.48.0-rc.5:crates/rig-http/src/http_client/mod.rs | sed -n '407,435p'
-git -C ../参考文件/cyper show v0.9.0:cyper/src/connector.rs | sed -n '20,57p;124,141p'
-git -C ../参考文件/cyper show v0.9.0:cyper-core/src/executor.rs
+git -C ../参考文件/cyper show HEAD:cyper/src/connector.rs | sed -n '20,57p;124,141p'
+git -C ../参考文件/cyper show HEAD:cyper-core/src/executor.rs
+git -C ../参考文件/cyper show HEAD:cyper/src/client.rs | sed -n '534,544p;589,633p'
+cargo test --locked --manifest-path probes/upstream/Cargo.toml
+cargo test --locked --manifest-path probes/upstream/Cargo.toml --features sync
 cargo test --locked -p cyper-contract-probes -- --nocapture
 cargo test --locked -p cyper-contract-probes --features sync -- --nocapture
 cargo tree --locked -p rig-cyper -e normal -i tokio
 ```
 
-源码探针构建 Cyper `3d0b2ce` 时有四处上游 `proxy.rs` 使用 hyper-util 旧版构建方法的弃用警告。
+相邻仓库用于额外的源码对照与录制响应回放。常规构建通过 Cargo 获取 Git 依赖，无需这些目录。

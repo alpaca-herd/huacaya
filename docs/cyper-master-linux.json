@@ -1,0 +1,168 @@
+{
+  "date": "2027-01-01",
+  "os": "Linux",
+  "kernel": "6.18.68-1-MANJARO",
+  "architecture": "x86_64",
+  "source_commit": "de881f0ac4c5b2e1b16ccd44ca077343356fa727",
+  "lockfile_sha256": "5b3d6621c691dcdb1e37daadd4b90b80be4c57cd8a5b00f2b725f1308391fe86",
+  "cyper_and_cyper_core": "git+https://github.com/compio-rs/cyper.git?branch=master#a17af9e983dab5676f63556d525411d10757f58f",
+  "compio": "0.20.0-beta.2",
+  "rig": [
+    "0.47.2",
+    "0.48.0-rc.5"
+  ],
+  "hyper_util": "0.1.23",
+  "workspace_all_features_including_ignored": [
+    {
+      "rust": "1.100.0",
+      "driver": "Poll",
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0,
+      "http1_eof_before_next_checkout_ms": {
+        "configured_250ms": 500,
+        "default_90s": 180000
+      }
+    },
+    {
+      "rust": "1.100.0",
+      "driver": "IoUring",
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0,
+      "http1_eof_before_next_checkout_ms": {
+        "configured_250ms": 499,
+        "default_90s": 179999
+      }
+    },
+    {
+      "rust": "1.97.1",
+      "driver": "Poll",
+      "passed": 68,
+      "failed": 0,
+      "ignored": 0,
+      "http1_eof_before_next_checkout_ms": {
+        "configured_250ms": 252,
+        "default_90s": 179999
+      }
+    }
+  ],
+  "rust_1_97_1_separate_interfaces_rig_cyper_local_tools_and_read_link": {
+    "rig-047": {
+      "passed": 52,
+      "failed": 0,
+      "ignored": 2
+    },
+    "rig-048": {
+      "passed": 34,
+      "failed": 0,
+      "ignored": 1
+    }
+  },
+  "rust_1_97_1_separate_path_hosts": [
+    "rig-047 pool configuration",
+    "rig-048 pool configuration",
+    "rig-047 local file tool",
+    "rig-048 local file tool"
+  ],
+  "mixed_requests": {
+    "total": 40960,
+    "runs": [
+      {
+        "driver": "Poll",
+        "interface": "rig-047",
+        "requests": 10240
+      },
+      {
+        "driver": "Poll",
+        "interface": "rig-048",
+        "requests": 10240
+      },
+      {
+        "driver": "IoUring",
+        "interface": "rig-047",
+        "requests": 10240
+      },
+      {
+        "driver": "IoUring",
+        "interface": "rig-048",
+        "requests": 10240
+      }
+    ],
+    "per_run": {
+      "direct": 5120,
+      "timed": 5120,
+      "completed": 2560,
+      "cancelled": 2560,
+      "truncated": 2560,
+      "http_503": 2560
+    },
+    "socket_counts_before_and_after_each_batch": [
+      0,
+      0
+    ]
+  },
+  "tls_poll": [
+    "trusted stream completed",
+    "untrusted certificate rejected",
+    "hostname mismatch rejected"
+  ],
+  "unpacked_archives": {
+    "rig-compio-tools.crate": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 0
+    },
+    "rig-cyper from workspace sources": {
+      "passed": 36,
+      "failed": 0,
+      "ignored": 2
+    }
+  },
+  "release_pool_and_http2_cancellation": [
+    {
+      "driver": "Poll",
+      "rounds": 25,
+      "tests_per_round": 5,
+      "passed": 125,
+      "failed": 0,
+      "short_idle_threshold_ms": 250,
+      "observed_eof_range_ms": [
+        250,
+        500
+      ]
+    },
+    {
+      "driver": "IoUring",
+      "rounds": 25,
+      "tests_per_round": 5,
+      "passed": 125,
+      "failed": 0,
+      "short_idle_threshold_ms": 250,
+      "observed_eof_range_ms": [
+        250,
+        500
+      ]
+    }
+  ],
+  "https_loopback": [
+    {
+      "driver": "Poll",
+      "complete_response_requests": 2400,
+      "early_sse_scenario_requests": 1200,
+      "early_sse_disconnects_and_successful_followups": 400,
+      "offline_gpt2_requests": 24
+    },
+    {
+      "driver": "IoUring",
+      "complete_response_requests": 2400,
+      "early_sse_scenario_requests": 1200,
+      "early_sse_disconnects_and_successful_followups": 400,
+      "offline_gpt2_requests": 24
+    }
+  ],
+  "rust_1_97_1_local_git_consumers": [
+    "rig-047 pool configuration",
+    "rig-048 pool configuration"
+  ]
+}
