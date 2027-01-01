@@ -10,6 +10,27 @@ cd "$(dirname -- "$0")/.."
 export CARGO_TARGET_DIR="$(realpath -m "${CARGO_TARGET_DIR:-$PWD/target}")"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
 
+# The beta tag and the pool fix have the same manifest version. Check the
+# actual source, including transitive cyper-core and the shared runtime.
+python3 - <<'PYTHON'
+import tomllib
+from pathlib import Path
+
+packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
+def single(name):
+    matches = [p for p in packages if p["name"] == name]
+    if len(matches) != 1:
+        raise SystemExit(f"expected one {name} in Cargo.lock, found {len(matches)}")
+    return matches[0]
+
+source = single("cyper").get("source", "")
+if not source.startswith("git+https://github.com/compio-rs/cyper.git?branch=master#"):
+    raise SystemExit(f"expected Cyper master, got {source}")
+if single("cyper-core").get("source") != source:
+    raise SystemExit("cyper-core must use the same Git commit as cyper")
+print(f"{source} on Compio {single('compio')['version']}")
+PYTHON
+
 cargo fmt --all --check
 # The same source is included once for each published Rig interface.
 rustfmt --edition 2024 --check crates/rig-compio-tools/src/tool.rs
@@ -77,22 +98,31 @@ if "$full"; then
             cargo test --locked -p rig-cyper --no-default-features --features "$feature" --test concurrency -- --nocapture
     done
     cargo test --locked --all-features --test http idle_pool_expiry -- --ignored --nocapture
-    for crate in rig-cyper rig-compio-tools; do
-        cargo package --locked -p "$crate" --allow-dirty
-        package_id="$(cargo pkgid --locked -p "$crate")"
-        version="${package_id##*[@#]}"
-        # Extract away from the source workspace to test the actual archive.
-        archive="$CARGO_TARGET_DIR/package/$crate-$version.crate"
-        python3 - "$archive" <<'PYTHON'
+    # cargo package strips Git sources. Exercise the transport from the
+    # workspace sources with their lockfile, and the independent tool crate
+    # from its Cargo archive. Include tracked edits when testing locally.
+    cargo package --locked -p rig-compio-tools --allow-dirty
+    package_id="$(cargo pkgid --locked -p rig-compio-tools)"
+    version="${package_id##*[@#]}"
+    packages="$CARGO_TARGET_DIR/package"
+    archives=("$packages/rig-compio-tools-$version.crate")
+    if [[ -e .git ]]; then
+        git ls-files -z | tar -czf "$packages/huacaya-source.tar.gz" --null -T -
+        archives+=("$packages/huacaya-source.tar.gz")
+    else
+        echo "Already running from unpacked sources, skipping Git export"
+    fi
+    python3 - "${archives[@]}" <<'PYTHON'
 import subprocess, sys, tarfile, tempfile
 from pathlib import Path
-with tempfile.TemporaryDirectory(prefix="huacaya-package-") as tmp:
-    with tarfile.open(sys.argv[1], "r:gz") as package:
-        package.extractall(tmp, filter="data")
-    manifest = Path(tmp) / Path(sys.argv[1]).stem / "Cargo.toml"
-    subprocess.run(["cargo", "test", "--locked", "--all-features", "--manifest-path", str(manifest)], check=True)
+
+for archive in map(Path, sys.argv[1:]):
+    with tempfile.TemporaryDirectory(prefix="huacaya-package-") as tmp:
+        with tarfile.open(archive, "r:gz") as package:
+            package.extractall(tmp, filter="data")
+        root = Path(tmp) / archive.stem if archive.suffix == ".crate" else Path(tmp)
+        subprocess.run(["cargo", "test", "--locked", "--all-features"], cwd=root, check=True)
 PYTHON
-    done
     if [[ -n "${RIG_CYPER_MODEL_DIR:-}" || -n "${RIG_CYPER_REUSE_ROUNDS:-}" ]]; then
         # Optimized clients can finish SSE before the HTTP/1.1 end marker.
         # Check both fully consumed and deliberately unfinished messages.
