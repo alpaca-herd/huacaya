@@ -1933,6 +1933,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rig-compio-tools"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "futures",
+ "rig-core 0.47.2",
+ "rig-core 0.48.0-rc.5",
+ "serde",
+ "serde_json",
+ "static_assertions",
+]
+
+[[package]]
 name = "rig-core"
 version = "0.47.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

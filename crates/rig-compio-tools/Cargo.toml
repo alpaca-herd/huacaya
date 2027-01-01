@@ -1,0 +1,26 @@
+[package]
+name = "rig-compio-tools"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Run thread-local Rig tools on the application's Compio runtime"
+keywords = ["rig", "compio", "tools", "async", "llm"]
+categories = ["asynchronous"]
+
+[features]
+default = ["rig-047"]
+rig-047 = ["dep:rig-core-047"]
+rig-048 = ["dep:rig-core-048"]
+
+[dependencies]
+rig-core-047 = { package = "rig-core", version = "=0.47.2", default-features = false, optional = true }
+rig-core-048 = { package = "rig-core", version = "=0.48.0-rc.5", default-features = false, optional = true }
+serde = "1"
+serde_json.workspace = true
+
+[dev-dependencies]
+compio = { workspace = true, features = ["macros", "net"] }
+futures.workspace = true
+static_assertions = "1"
