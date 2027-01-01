@@ -44,7 +44,7 @@ pub struct CyperClient {
 /// ```
 #[must_use]
 pub struct ClientBuilder {
-    http: cyper::Result<cyper::ClientBuilder>,
+    http: Result<cyper::ClientBuilder, BuildError>,
     _local: PhantomData<Rc<()>>,
     concurrency: NonZeroUsize,
     queue: NonZeroUsize,
@@ -59,11 +59,18 @@ pub enum BuildError {
     #[error("construct CyperClient inside a running Compio runtime")]
     NoRuntime,
     /// The configured timeout is too large for the platform clock.
-    #[error("the I/O timeout exceeds the platform clock range")]
+    #[error("the configured timeout exceeds the platform clock range")]
     InvalidTimeout,
     /// Cyper could not initialize its client.
     #[error("could not build the Cyper client: {0}")]
     Client(#[from] cyper::Error),
+}
+
+fn validate_timeout(timeout: Option<Duration>) -> Result<(), BuildError> {
+    if timeout.is_some_and(|d| Instant::now().checked_add(d).is_none()) {
+        return Err(BuildError::InvalidTimeout);
+    }
+    Ok(())
 }
 
 // Respect an existing TLS provider. Otherwise select one for this client only,
@@ -90,7 +97,7 @@ impl CyperClient {
     pub fn builder() -> ClientBuilder {
         const LIMIT: NonZeroUsize = NonZeroUsize::new(64).unwrap();
         ClientBuilder {
-            http: http_builder(),
+            http: http_builder().map_err(BuildError::Client),
             _local: PhantomData,
             concurrency: LIMIT,
             queue: LIMIT,
@@ -142,13 +149,31 @@ impl ClientBuilder {
         self
     }
 
+    /// Set Cyper's HTTP/1.1 and HTTP/2 pool idle timeout (default 90 seconds).
+    /// The owner runtime checks periodically, so eviction can occur later.
+    /// `None` keeps reuse but disables expiration. A zero duration skips
+    /// periodic scans and can still expire entries on checkout.
+    pub fn pool_idle_timeout(mut self, timeout: impl Into<Option<Duration>>) -> Self {
+        let timeout = timeout.into();
+        self.http = self.http.and_then(|b| {
+            // Hyper computes the first deadline in a detached task.
+            validate_timeout(timeout)?;
+            Ok(b.pool_idle_timeout(timeout))
+        });
+        self
+    }
+
+    /// Limit idle connections per scheme, host and port. Defaults to unlimited.
+    /// Zero disables pooling. Use [`Self::max_in_flight`] to cap active requests.
+    pub fn pool_max_idle_per_host(self, max: usize) -> Self {
+        self.configure(|b| b.pool_max_idle_per_host(max))
+    }
+
     /// Start a local task on the current Compio runtime. No thread is created.
     pub fn build(self) -> Result<CyperClient, BuildError> {
         let runtime = Runtime::try_current().ok_or(BuildError::NoRuntime)?;
         let timeout = self.timeout;
-        if timeout.is_some_and(|d| Instant::now().checked_add(d).is_none()) {
-            return Err(BuildError::InvalidTimeout);
-        }
+        validate_timeout(timeout)?;
         let client = self
             .http?
             .redirect(cyper::redirect::Policy::none())

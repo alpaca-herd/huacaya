@@ -29,4 +29,10 @@ async fn overflowing_timeout_is_a_build_error() {
         CyperClient::builder().io_timeout(Duration::MAX).build(),
         Err(BuildError::InvalidTimeout)
     ));
+    assert!(matches!(
+        CyperClient::builder()
+            .pool_idle_timeout(Duration::MAX)
+            .build(),
+        Err(BuildError::InvalidTimeout)
+    ));
 }

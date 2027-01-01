@@ -73,7 +73,8 @@ async fn check_expiry(http: CyperClient, idle: Duration, window: Duration) {
 #[compio::test]
 async fn idle_pool_closes_without_checkout() {
     let http = CyperClient::builder()
-        .configure(|b| b.no_proxy().pool_idle_timeout(IDLE))
+        .configure(|b| b.no_proxy())
+        .pool_idle_timeout(IDLE)
         .io_timeout(WINDOW)
         .build()
         .unwrap();
@@ -89,4 +90,96 @@ async fn idle_pool_expiry() {
         Duration::from_secs(210),
     )
     .await;
+}
+
+#[compio::test]
+async fn zero_idle_limit_closes_each_connection_even_without_expiry() {
+    let (closed, observed) = oneshot::channel();
+    let (url, peer) = server(move |listener| {
+        for body in [b"one", b"two"] {
+            let mut socket = accept(&listener);
+            request(&mut socket);
+            reply(&mut socket, "200 OK", "", body);
+            assert_eq!(socket.read(&mut [0]).unwrap(), 0, "unexpected reuse");
+        }
+        closed.send(()).unwrap();
+    });
+    let http = CyperClient::builder()
+        .configure(|b| b.no_proxy())
+        .pool_idle_timeout(None)
+        .pool_max_idle_per_host(0)
+        .build()
+        .unwrap();
+    timeout(WINDOW, async {
+        assert_eq!(fetch(&http, &url).await, "one");
+        assert_eq!(fetch(&http, &url).await, "two");
+        observed.await.unwrap();
+    })
+    .await
+    .unwrap();
+    peer.join().unwrap();
+}
+
+#[compio::test]
+async fn disabling_expiry_keeps_the_pool_across_clones() {
+    let (url, peer) = server(|listener| {
+        let mut socket = accept(&listener);
+        for body in [b"one", b"two"] {
+            request(&mut socket);
+            reply(&mut socket, "200 OK", "", body);
+        }
+    });
+    let http = CyperClient::builder()
+        .configure(|b| b.no_proxy().pool_idle_timeout(IDLE))
+        .pool_idle_timeout(None)
+        .build()
+        .unwrap();
+    timeout(WINDOW, async {
+        let other = http.clone();
+        assert_eq!(fetch(&http, &url).await, "one");
+        drop(http);
+        compio::time::sleep(IDLE * 3).await;
+        assert_eq!(fetch(&other, &url).await, "two");
+    })
+    .await
+    .unwrap();
+    peer.join().unwrap();
+}
+
+#[compio::test]
+async fn http2_eviction_preserves_an_active_response() {
+    use compio::net::TcpListener;
+    use futures::future::join;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let http = CyperClient::builder()
+        .configure(|b| b.no_proxy().http2_prior_knowledge())
+        .pool_idle_timeout(IDLE)
+        .build()
+        .unwrap();
+    let peer = async {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut conn = h2::server::handshake(socket.into_poll_fd().unwrap())
+            .await
+            .unwrap();
+        for slow in [false, true] {
+            let (_, mut send) = conn.accept().await.unwrap().unwrap();
+            let mut body = send.send_response(http::Response::new(()), false).unwrap();
+            if slow {
+                // Drive the connection past two pool scans with an open response.
+                body.send_data(Bytes::from_static(b"still "), false)
+                    .unwrap();
+                assert!(timeout(IDLE * 3, conn.accept()).await.is_err());
+            }
+            body.send_data(Bytes::from_static(b"open"), true).unwrap();
+        }
+        // The client remains alive while the server observes shutdown.
+        assert!(conn.accept().await.is_none());
+    };
+    let requests = async {
+        assert_eq!(fetch(&http, &url).await, "open");
+        assert_eq!(fetch(&http, &url).await, "still open");
+    };
+    timeout(WINDOW, join(peer, requests)).await.unwrap();
 }

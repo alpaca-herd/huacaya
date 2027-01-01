@@ -35,6 +35,28 @@
 //! signal cancellation. [I/O timeouts](ClientBuilder::io_timeout) apply to
 //! individual operations and exclude time spent in the queue.
 //!
+//! # Idle connections
+//!
+//! The owner runtime periodically evicts expired pool entries, even with
+//! no further requests. Pool settings apply to all clones of the handle.
+//!
+//! ```
+//! use rig_cyper::CyperClient;
+//! use std::time::Duration;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! compio::runtime::Runtime::new()?.block_on(async {
+//!     let client = CyperClient::builder()
+//!         .pool_idle_timeout(Duration::from_secs(30))
+//!         .pool_max_idle_per_host(8)
+//!         .build()?;
+//!     # drop(client);
+//!     # Ok::<_, rig_cyper::BuildError>(())
+//! })?;
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! HTTPS uses Rustls and platform trust roots by default. Automatic redirects
 //! are disabled. Point the provider at its final endpoint.
 #![forbid(unsafe_code)]
