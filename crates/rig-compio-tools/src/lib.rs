@@ -3,6 +3,56 @@
 //! The local tool and its future may be `!Send`. Only arguments, dispatch
 //! context and the result need to cross the boundary to Rig.
 //!
+//! Choose `v047` (default feature `rig-047`) or `v048` (feature `rig-048`).
+//! Create the proxy on the owning runtime and pass it to
+//! `AgentBuilder::new(chat).tool(proxy)`. The example calls that same
+//! proxy directly and reads this crate's license through Compio.
+//!
+//! ```
+//! # #[cfg(feature = "rig-047")] use rig_core_047::tool::Tool;
+//! # #[cfg(not(feature = "rig-047"))] use rig_core_048::tool::Tool;
+//! # #[cfg(feature = "rig-047")] use rig_compio_tools::v047 as tools;
+//! # #[cfg(not(feature = "rig-047"))] use rig_compio_tools::v048 as tools;
+//! use std::{cell::RefCell, rc::Rc};
+//! use tools::{LocalTool, ToolContext, ToolExecutionError, ToolProxy};
+//!
+//! struct License(Rc<RefCell<Option<String>>>);
+//!
+//! impl LocalTool for License {
+//!     const NAME: &'static str = "read_license";
+//!     type Args = serde_json::Value;
+//!     type Output = String;
+//!
+//!     fn description(&self) -> String { "Read the project license".into() }
+//!     fn parameters(&self) -> serde_json::Value {
+//!         serde_json::json!({"type":"object", "properties":{}, "additionalProperties":false})
+//!     }
+//!     async fn call(&self, _: &mut ToolContext, _: Self::Args)
+//!         -> Result<String, ToolExecutionError>
+//!     {
+//!         if let Some(text) = self.0.borrow().clone() {
+//!             return Ok(text);
+//!         }
+//!         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/LICENSE");
+//!         let bytes = compio::fs::read(path).await.map_err(ToolExecutionError::from_error)?;
+//!         let text = String::from_utf8(bytes).map_err(ToolExecutionError::from_error)?;
+//!         *self.0.borrow_mut() = Some(text.clone());
+//!         Ok(text)
+//!     }
+//! }
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! compio::runtime::Runtime::new()?.block_on(async {
+//!     let cache = Rc::new(RefCell::new(None));
+//!     let proxy = ToolProxy::new(License(cache.clone()))?;
+//!     let text = proxy.call(&mut ToolContext::new(), serde_json::json!({})).await?;
+//!     assert!(text.starts_with("MIT License"));
+//!     assert_eq!(cache.borrow().as_ref(), Some(&text));
+//!     Ok(())
+//! })
+//! # }
+//! ```
+//!
 //! # Why a local tool?
 //!
 //! On native targets Rig rejects an `Rc` field even when the call returns
